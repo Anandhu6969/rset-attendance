@@ -14,3 +14,6 @@ dev-dist
 
 # Editor settings
 .vscode/
+
+# Design-tool brief (kept locally)
+PRODUCT.md
