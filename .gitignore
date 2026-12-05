@@ -1,0 +1,13 @@
+node_modules
+dist
+dev-dist
+.env
+.env.local
+.env.*.local
+.firebase
+.firebaserc
+*.log
+
+# Local tool caches
+.impeccable/hook.cache.json
+.claude/
