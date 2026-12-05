@@ -55,16 +55,16 @@ npx firebase-tools deploy             # deploys Hosting + Firestore rules
 
 `firebase deploy` (or `npm run deploy`) publishes `dist/` and [`firestore.rules`](firestore.rules) as configured in [`firebase.json`](firebase.json). Your app is then live at `https://<project-id>.web.app`.
 
-### Sign-in on iPhone (recommended after the first deploy)
+### Sign-in on iPhone (required once, after the first deploy)
 
-Installed iPhone apps use redirect sign-in, and Safari blocks cross-site storage. To make it reliable, serve sign-in from your own Hosting domain:
+iPhones (Safari, home-screen apps and in-app browsers such as WhatsApp's) use redirect sign-in, and Safari keeps each site's storage separate. So the app always signs in through the domain it was opened from: on `<project-id>.web.app` or `<project-id>.firebaseapp.com` it uses that domain automatically ([`src/data/firebase.ts`](src/data/firebase.ts)); `VITE_FIREBASE_AUTH_DOMAIN` is only used elsewhere (local dev). Without this, iPhones show *"Unable to process request due to missing initial state"*.
 
-1. Set `VITE_FIREBASE_AUTH_DOMAIN=<project-id>.web.app` in `.env`.
-2. Firebase console → Authentication → Settings → **Authorised domains**: make sure `<project-id>.web.app` is listed.
-3. Google Cloud console → *APIs & Services* → *Credentials* → the **Web client (auto created by Google Service)** → add `https://<project-id>.web.app/__/auth/handler` to *Authorised redirect URIs*.
-4. Rebuild and deploy.
+Google must accept the `web.app` handler once:
 
-Android and desktop use popup sign-in and work without this.
+1. Google Cloud console → *APIs & Services* → *Credentials* → the **Web client (auto created by Google Service)** → add `https://<project-id>.web.app/__/auth/handler` to *Authorised redirect URIs* (the `firebaseapp.com` one is there already). Save.
+2. Firebase console → Authentication → Settings → **Authorised domains**: make sure `<project-id>.web.app` is listed (it is by default).
+
+Android and desktop use popup sign-in.
 
 ## 5. Install on your phone ("Add to Home screen")
 

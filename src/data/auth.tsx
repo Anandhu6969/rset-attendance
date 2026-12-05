@@ -20,12 +20,14 @@ interface AuthState {
 
 export const AuthContext = createContext<AuthState | null>(null);
 
-/** iOS home-screen apps can't return from a popup reliably, so they use the redirect flow. */
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/**
+ * iPhones use the redirect flow: home-screen apps can't return from a popup, and in-app
+ * browsers (WhatsApp, Instagram…) open the popup as a separate tab that loses its state.
+ */
 function preferRedirect(): boolean {
-  const standalone =
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return standalone && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  return isIOS();
 }
 
 const FALLBACK_TO_REDIRECT = new Set([
@@ -41,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const auth = getAuthInstance();
-    getRedirectResult(auth).catch((e: { message?: string }) => setError(e.message ?? String(e)));
+    getRedirectResult(auth).catch((e: { code?: string; message?: string }) => setError(friendlyError(e)));
     return onAuthStateChanged(auth, (u) => {
       setUser(u);
       setLoading(false);
@@ -60,13 +62,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const code = (e as { code?: string }).code ?? '';
       if (FALLBACK_TO_REDIRECT.has(code)) return signInWithRedirect(auth, provider);
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return;
-      setError((e as Error).message);
+      setError(friendlyError(e as { code?: string; message?: string }));
     }
   };
 
   const signOut = () => fbSignOut(getAuthInstance());
 
   return <AuthContext.Provider value={{ user, loading, error, signIn, signOut }}>{children}</AuthContext.Provider>;
+}
+
+function friendlyError(e: { code?: string; message?: string }): string {
+  switch (e.code) {
+    case 'auth/network-request-failed':
+      return 'No internet connection. Connect and try again.';
+    case 'auth/web-storage-unsupported':
+    case 'auth/missing-initial-state':
+    case 'auth/operation-not-supported-in-this-environment':
+      return 'Sign-in didn’t finish in this browser. Open the link in Safari or Chrome and try again.';
+    default:
+      return e.message ?? 'Sign-in failed. Please try again.';
+  }
 }
 
 export function useAuth(): AuthState {
