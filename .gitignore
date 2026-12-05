@@ -11,3 +11,6 @@ dev-dist
 # Local tool caches
 .impeccable/hook.cache.json
 .claude/
+
+# Editor settings
+.vscode/
