@@ -6,7 +6,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import { getDb } from './firebase';
-import { notifyError } from './notify';
+import { notifyLoadError } from './notify';
 import { todayStr, type DateStr } from '../lib/dates';
 import type { AttendanceData, Baseline, DayRecord, Pause, Subject, TimetableVersion } from '../lib/attendance';
 import { parseOnboarded, parseSemester, parseSettings, type Profile } from '../lib/io';
@@ -76,7 +76,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
           setProfile({ onboarded: parseOnboarded(d), settings: parseSettings(d.settings), semester: parseSemester(d.semester), electiveChoices: choices });
           markLoaded('profile', snap.metadata.hasPendingWrites);
         },
-        notifyError,
+        notifyLoadError,
       ),
     ];
 
@@ -89,7 +89,7 @@ export function DataProvider({ uid, children }: { uid: string; children: ReactNo
             set(snap.docs.map((d) => withId(d.id, d.data())));
             markLoaded(key, snap.metadata.hasPendingWrites);
           },
-          notifyError,
+          notifyLoadError,
         ),
       );
     }

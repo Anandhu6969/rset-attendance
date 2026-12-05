@@ -110,6 +110,7 @@ export function semesterError(s: Semester): string | null {
   const order: Array<[keyof Semester, string]> = [
     ['startDate', 'the semester start'],
     ['internal1Date', 'Internal 1'],
+    ['internal2StartDate', 'the Internal 2 start'],
     ['internal2Date', 'Internal 2'],
     ['semEndDate', 'the semester end'],
   ];
@@ -118,9 +119,10 @@ export function semesterError(s: Semester): string | null {
     for (let j = i + 1; j < order.length; j++) {
       const a = s[order[i][0]], b = s[order[j][0]];
       if (!a || !b) continue;
-      // Internal 2 must be strictly after Internal 1; everything else may share a day.
-      const bad = order[i][0] === 'internal1Date' && order[j][0] === 'internal2Date' ? b <= a : b < a;
-      if (bad) return `${capitalise(order[j][1])} must be ${order[i][0] === 'internal1Date' && order[j][0] === 'internal2Date' ? 'after' : 'on or after'} ${order[i][1]}.`;
+      // Internal 2 (its start and its end) must be strictly after Internal 1; everything else may share a day.
+      const strict = order[i][0] === 'internal1Date' && (order[j][0] === 'internal2Date' || order[j][0] === 'internal2StartDate');
+      const bad = strict ? b <= a : b < a;
+      if (bad) return `${capitalise(order[j][1])} must be ${strict ? 'after' : 'on or after'} ${order[i][1]}.`;
     }
   }
   return null;
@@ -129,8 +131,8 @@ export function semesterError(s: Semester): string | null {
 const capitalise = (t: string) => t[0].toUpperCase() + t.slice(1);
 
 export function SemesterFields({ value, onChange }: { value: Semester; onChange: (s: Semester) => void }) {
-  const f = (k: keyof Semester, label: string, emptyHint: string) => (
-    <Field label={label} hint={value[k] ? undefined : emptyHint}>
+  const f = (k: keyof Semester, label: string, emptyHint: string, setHint?: string) => (
+    <Field label={label} hint={value[k] ? setHint : emptyHint}>
       <div className="flex gap-1">
         <input
           type="date"
@@ -145,9 +147,10 @@ export function SemesterFields({ value, onChange }: { value: Semester; onChange:
   return (
     <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
       {f('startDate', 'Semester start', 'Not set: starts at your first logged day')}
-      {f('internal1Date', 'Internal 1', 'Not set: every day counts for Internal 1')}
-      {f('internal2Date', 'Internal 2', 'Not set: no projection for Internal 2')}
-      {f('semEndDate', 'Semester end', 'Not set: no projection for the semester')}
+      {f('internal1Date', 'Internal 1: last counted day', 'Not set: every day counts for Internal 1', 'Counts up to and including this day.')}
+      {f('internal2StartDate', 'Internal 2: first counted day', 'Not set: the day after Internal 1', 'Days between the two internals are paused automatically.')}
+      {f('internal2Date', 'Internal 2: last counted day', 'Not set: no projection for Internal 2', 'Counts up to and including this day.')}
+      {f('semEndDate', 'Semester: last counted day', 'Not set: no projection for the semester', 'Counts up to and including this day.')}
     </div>
   );
 }

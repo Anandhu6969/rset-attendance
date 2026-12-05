@@ -79,6 +79,7 @@ describe('semester parsing', () => {
     expect(parseSemester({ startDate: '2026-11-30', internal1Date: '', internal2Date: 'soon' })).toEqual({
       startDate: '2026-11-30',
       internal1Date: null,
+      internal2StartDate: null,
       internal2Date: null,
       semEndDate: null,
     });
@@ -96,7 +97,7 @@ describe('backup', () => {
   it('parses a minimal backup and fills defaults', () => {
     const b = parseBackup({ format: 'rset-attendance-backup', profile: {} });
     expect(b.profile.settings.cutoffs).toEqual({ int1: 80, int2: 80, sem: 75 });
-    expect(b.profile.semester).toEqual({ startDate: null, internal1Date: null, internal2Date: null, semEndDate: null });
+    expect(b.profile.semester).toEqual({ startDate: null, internal1Date: null, internal2StartDate: null, internal2Date: null, semEndDate: null });
     expect(b.profile.onboarded).toBe(true);
     expect(b.days).toEqual([]);
   });

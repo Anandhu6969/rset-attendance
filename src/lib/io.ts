@@ -183,7 +183,13 @@ export function parseSettings(v: unknown): Settings {
 export function parseSemester(v: unknown): Semester {
   if (!isObj(v)) return { ...EMPTY_SEMESTER };
   const d = (x: unknown) => (isDateStr(x) ? x : null);
-  return { startDate: d(v.startDate), internal1Date: d(v.internal1Date), internal2Date: d(v.internal2Date), semEndDate: d(v.semEndDate) };
+  return {
+    startDate: d(v.startDate),
+    internal1Date: d(v.internal1Date),
+    internal2StartDate: d(v.internal2StartDate),
+    internal2Date: d(v.internal2Date),
+    semEndDate: d(v.semEndDate),
+  };
 }
 
 function parsePartialSemester(v: unknown): Partial<Semester> | undefined {
@@ -197,7 +203,7 @@ function parsePartialSemester(v: unknown): Partial<Semester> | undefined {
 export function parseOnboarded(p: Record<string, unknown>): boolean {
   if (typeof p.onboarded === 'boolean') return p.onboarded;
   const s = parseSemester(p.semester);
-  return Object.values(s).every(Boolean);
+  return !!(s.startDate && s.internal1Date && s.internal2Date && s.semEndDate);
 }
 
 // ───────────────────────────── Timetable ─────────────────────────────

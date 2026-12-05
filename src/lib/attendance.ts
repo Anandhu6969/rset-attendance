@@ -108,15 +108,20 @@ export interface Settings {
 export interface Semester {
   /** null → the first logged day is used. */
   startDate: DateStr | null;
-  /** null → Internal 1 is open-ended (every logged day belongs to it) and Internal 2 hasn't started. */
+  /** Internal 1's last counted day. null → open-ended (every logged day belongs to it) and Internal 2 hasn't started. */
   internal1Date: DateStr | null;
-  /** null → Internal 2 is open-ended. */
+  /**
+   * Internal 2's first counted day, for when there is a gap (e.g. exam weeks) after Internal 1.
+   * Days in the gap are paused automatically: nothing counts there. null → the day after Internal 1.
+   */
+  internal2StartDate: DateStr | null;
+  /** Internal 2's last counted day. null → open-ended. */
   internal2Date: DateStr | null;
   /** null → the semester is open-ended. */
   semEndDate: DateStr | null;
 }
 
-export const EMPTY_SEMESTER: Semester = { startDate: null, internal1Date: null, internal2Date: null, semEndDate: null };
+export const EMPTY_SEMESTER: Semester = { startDate: null, internal1Date: null, internal2StartDate: null, internal2Date: null, semEndDate: null };
 
 /** Keys of the three exam dates (everything except the start). */
 export const EXAM_DATE_KEY: Record<WindowKey, keyof Semester> = { int1: 'internal1Date', int2: 'internal2Date', sem: 'semEndDate' };
@@ -252,7 +257,8 @@ export function windowGap(window: WindowKey, data: DatesAndDays): WindowGap | nu
 /**
  * A window's dates, worked out from the current settings every time:
  *  - Internal 1: start → Internal 1 date (open-ended if unset)
- *  - Internal 2: day after Internal 1 → Internal 2 date (doesn't exist until Internal 1 is set)
+ *  - Internal 2: its start date (default: day after Internal 1) → Internal 2 date
+ *                (doesn't exist until Internal 1 is set)
  *  - Semester:   start → semester end (open-ended if unset)
  */
 export function windowRange(window: WindowKey, data: DatesAndDays): DateRange | null {
@@ -263,10 +269,16 @@ export function windowRange(window: WindowKey, data: DatesAndDays): DateRange | 
     case 'int1':
       return { from: start, to: s.internal1Date };
     case 'int2':
-      return s.internal1Date ? { from: addDays(s.internal1Date, 1), to: s.internal2Date } : null;
+      if (!s.internal1Date) return null;
+      return { from: internal2Start(s.internal1Date, s.internal2StartDate), to: s.internal2Date };
     case 'sem':
       return { from: start, to: s.semEndDate };
   }
+}
+
+/** A start date on or before Internal 1 makes no sense; fall back to the day after it. */
+function internal2Start(internal1Date: DateStr, startDate: DateStr | null): DateStr {
+  return startDate && startDate > internal1Date ? startDate : addDays(internal1Date, 1);
 }
 
 /** The window that matters right now: the first one that hasn't closed (unset dates never close). */
@@ -283,6 +295,24 @@ export function examDatesMissing(sem: Semester): boolean {
 
 export function pauseOn(date: DateStr, pauses: readonly Pause[]): Pause | undefined {
   return pauses.find((p) => p.from <= date && date <= p.to);
+}
+
+/**
+ * The automatic break between the internals: the days after Internal 1's last counted
+ * day and before Internal 2's first counted day (only when that start date is set).
+ * It behaves exactly like a pause, so nothing there counts or asks to be confirmed.
+ */
+export function examBreak(sem: Semester): Pause | null {
+  if (!sem.internal1Date || !sem.internal2StartDate || sem.internal2StartDate <= addDays(sem.internal1Date, 1)) return null;
+  return { id: 'exam-break', from: addDays(sem.internal1Date, 1), to: addDays(sem.internal2StartDate, -1), label: 'between Internal 1 and Internal 2' };
+}
+
+/** The pause covering a date: one the user added, or the automatic break between the internals. */
+export function pauseFor(date: DateStr, data: Pick<AttendanceData, 'pauses' | 'semester'>): Pause | undefined {
+  const p = pauseOn(date, data.pauses);
+  if (p) return p;
+  const b = examBreak(data.semester);
+  return b && b.from <= date && date <= b.to ? b : undefined;
 }
 
 export function inSemester(date: DateStr, data: DatesAndDays): boolean {
@@ -304,7 +334,7 @@ export type DayState =
 
 export function dayState(date: DateStr, data: AttendanceData, today: DateStr): DayState {
   if (!inSemester(date, data)) return 'outside';
-  if (pauseOn(date, data.pauses)) return 'paused';
+  if (pauseFor(date, data)) return 'paused';
   const rec = data.days[date];
   if (rec?.holiday) return 'holiday';
   if (rec?.confirmed) return 'confirmed';
@@ -336,7 +366,7 @@ export function pendingPlaceholders(data: AttendanceData, today: DateStr): DayRe
 /** Does this date's log count towards stats? */
 export function isCountedDay(date: DateStr, data: AttendanceData, today: DateStr): boolean {
   const rec = data.days[date];
-  return !!rec && rec.confirmed && !rec.holiday && date <= today && inSemester(date, data) && !pauseOn(date, data.pauses);
+  return !!rec && rec.confirmed && !rec.holiday && date <= today && inSemester(date, data) && !pauseFor(date, data);
 }
 
 // ───────────────────────────── Tallying ─────────────────────────────
@@ -397,7 +427,7 @@ export function remainingPeriods(data: AttendanceData, subjectId: string, window
   if (!range?.to) return 0; // open-ended: no end to count towards
   let r = 0;
   for (const date of eachDay(maxDate(fromDate, range.from), range.to)) {
-    if (pauseOn(date, data.pauses)) continue;
+    if (pauseFor(date, data)) continue;
     const rec = data.days[date];
     if (rec?.holiday) continue;
     if (rec && (rec.confirmed || rec.entries.length > 0)) {

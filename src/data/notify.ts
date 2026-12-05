@@ -21,6 +21,18 @@ export function notifyError(err: unknown) {
   notify(`Couldn't save: ${msg}`, 'error');
 }
 
+let lastLoadError = { text: '', at: 0 };
+/** Listener (read) failures. Several listeners usually fail together, so show one toast. */
+export function notifyLoadError(err: unknown) {
+  console.error(err);
+  const msg = err instanceof Error ? err.message : String(err);
+  const text = `Couldn't load your data: ${msg}`;
+  const now = Date.now();
+  if (text === lastLoadError.text && now - lastLoadError.at < 5000) return;
+  lastLoadError = { text, at: now };
+  notify(text, 'error');
+}
+
 export function subscribeToasts(l: Listener): () => void {
   listeners.add(l);
   return () => listeners.delete(l);

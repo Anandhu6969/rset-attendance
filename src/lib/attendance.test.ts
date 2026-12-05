@@ -65,7 +65,7 @@ const v1: TimetableVersion = { id: 'v1', effectiveFrom: '2026-01-05', slots: wee
 
 function makeData(over: Partial<AttendanceData> = {}): AttendanceData {
   return {
-    semester: { startDate: '2026-01-05', internal1Date: '2026-01-16', internal2Date: '2026-01-30', semEndDate: '2026-02-13' },
+    semester: { startDate: '2026-01-05', internal1Date: '2026-01-16', internal2StartDate: null, internal2Date: '2026-01-30', semEndDate: '2026-02-13' },
     settings: structuredClone(DEFAULT_SETTINGS),
     electiveChoices: { EL: 'el-a' },
     subjects,
@@ -689,6 +689,35 @@ describe('unset semester dates', () => {
     expect(examDatesMissing(makeData().semester)).toBe(false);
     expect(examDatesMissing({ ...makeData().semester, internal2Date: null })).toBe(true);
     expect(windowTitle('int1', makeData().semester)).toBe('Internal 1');
+  });
+});
+
+describe('gap between the internals (exam weeks)', () => {
+  const base = confirmRange(makeData(), '2026-01-05', '2026-01-30');
+  const gap = { ...base, semester: { ...base.semester, internal2StartDate: '2026-01-26' } };
+
+  it('days between Internal 1 and the Internal 2 start are paused automatically: nothing counts, nothing is pending', () => {
+    expect(windowRange('int2', gap)).toEqual({ from: '2026-01-26', to: '2026-01-30' });
+    expect(tally(gap, 'phy', 'int1', '2026-01-31').held).toBe(10);
+    expect(tally(gap, 'phy', 'int2', '2026-01-31').held).toBe(5); // 26–30 Jan only
+    expect(tally(gap, 'phy', 'sem', '2026-01-31').held).toBe(15); // 19–23 Jan don't count anywhere
+    expect(dayState('2026-01-20', gap, '2026-01-31')).toBe('paused');
+    const unlogged = { ...makeData(), semester: gap.semester };
+    expect(pendingDays(unlogged, '2026-01-27').filter((d) => d >= '2026-01-17')).toEqual(['2026-01-26']);
+  });
+
+  it('during the gap, Internal 2 is current but not started, and its projection covers the whole window', () => {
+    const during = confirmRange({ ...makeData(), semester: gap.semester }, '2026-01-05', '2026-01-20');
+    expect(currentWindow(during.semester, '2026-01-21')).toBe('int2');
+    expect(windowReport(during, 'phy', 'int2', '2026-01-21')).toMatchObject({ notStarted: true, held: 0 });
+    expect(remainingPeriods(during, 'phy', 'int2', '2026-01-21')).toBe(5);
+    expect(remainingPeriods(during, 'phy', 'sem', '2026-01-21')).toBe(15); // 26 Jan – 13 Feb, gap skipped
+  });
+
+  it('a start on or before Internal 1 falls back to the day after it', () => {
+    const bad = { ...base, semester: { ...base.semester, internal2StartDate: '2026-01-10' } };
+    expect(windowRange('int2', bad)).toEqual({ from: '2026-01-17', to: '2026-01-30' });
+    expect(dayState('2026-01-19', bad, '2026-01-31')).toBe('confirmed'); // no break
   });
 });
 

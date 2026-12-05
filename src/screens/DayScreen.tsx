@@ -7,7 +7,7 @@ import {
   inSemester,
   isGroupRef,
   isSwapped,
-  pauseOn,
+  pauseFor,
   pendingDays,
   semesterStart,
   resolveRef,
@@ -57,7 +57,7 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
   const cur = draft ?? base;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(base);
   const isFuture = date > today;
-  const paused = pauseOn(date, data.pauses);
+  const paused = pauseFor(date, data);
   const state = dayState(date, data, today);
   const pending = isHome ? pendingDays(data, today) : [];
   const confirmed = !!rec?.confirmed;
