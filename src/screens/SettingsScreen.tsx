@@ -31,7 +31,7 @@ import { notify } from '../data/notify';
 import { downloadJson, pickJsonFile } from '../data/files';
 import { getThemePref, setThemePref, type ThemePref } from '../data/theme';
 import { Icon } from '../components/icons';
-import { Button, Empty, Field, IconButton, Page, Section, Segmented, Sheet, SubjectDot, Toggle, cx, inputClass } from '../components/ui';
+import { Button, CtaButton, DateField, Empty, Field, FrostChip, HeroBar, HeroTitle, IconButton, Screen, Section, Segmented, Sheet, SubjectBadge, Toggle, cx, inputClass } from '../components/ui';
 import { groupLabel } from './labels';
 
 export function SettingsScreen() {
@@ -45,7 +45,26 @@ export function SettingsScreen() {
   }, [hash]);
 
   return (
-    <Page title="Settings">
+    <Screen
+      hero={
+        <>
+          <HeroBar title={user?.email ?? undefined} />
+          <HeroTitle>Settings</HeroTitle>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {[
+              ['Dates', '#semester'],
+              ['Cutoffs', '#cutoffs'],
+              ['Subjects', '#subjects'],
+              ['Portal sync', '#portal'],
+            ].map(([label, href]) => (
+              <a key={href} href={href} onClick={(e) => { e.preventDefault(); document.getElementById(href.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="press">
+                <FrostChip>{label}</FrostChip>
+              </a>
+            ))}
+          </div>
+        </>
+      }
+    >
       <SemesterSection key={JSON.stringify(data.semester)} semester={data.semester} onSave={(semester) => saveProfile(uid, { semester })} />
       <CutoffSection
         key={JSON.stringify(data.settings)}
@@ -62,12 +81,14 @@ export function SettingsScreen() {
       <Section title="Backup" description="Your data already lives in the cloud. This is an extra copy you can keep or move to another account.">
         <div className="grid grid-cols-2 gap-2">
           <Button
+            variant="surface"
             icon="download"
             onClick={() => downloadJson(`attendance-backup-${store.today}.json`, makeBackup(store))}
           >
             Export all
           </Button>
           <Button
+            variant="surface"
             icon="upload"
             onClick={async () => {
               const text = await pickJsonFile();
@@ -88,10 +109,10 @@ export function SettingsScreen() {
       </Section>
 
       <Section title="Account">
-        <div className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4">
+        <div className="card flex items-center gap-3 p-4">
           {user?.photoURL ? <img src={user.photoURL} alt="" className="size-10 rounded-full" referrerPolicy="no-referrer" /> : null}
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">{user?.displayName ?? 'Signed in'}</p>
+            <p className="truncate font-semibold tracking-[-0.015em]">{user?.displayName ?? 'Signed in'}</p>
             <p className="truncate text-sm text-muted">{user?.email}</p>
           </div>
           <Button size="sm" icon="logout" onClick={() => signOut()}>
@@ -99,7 +120,7 @@ export function SettingsScreen() {
           </Button>
         </div>
       </Section>
-    </Page>
+    </Screen>
   );
 }
 
@@ -132,20 +153,14 @@ const capitalise = (t: string) => t[0].toUpperCase() + t.slice(1);
 
 export function SemesterFields({ value, onChange }: { value: Semester; onChange: (s: Semester) => void }) {
   const f = (k: keyof Semester, label: string, emptyHint: string, setHint?: string) => (
-    <Field label={label} hint={value[k] ? setHint : emptyHint}>
-      <div className="flex gap-1">
-        <input
-          type="date"
-          className={inputClass}
-          value={value[k] ?? ''}
-          onChange={(e) => onChange({ ...value, [k]: e.target.value || null })}
-        />
-        {value[k] && <IconButton icon="x" label={`Clear ${label}`} className="shrink-0" onClick={() => onChange({ ...value, [k]: null })} />}
-      </div>
-    </Field>
+    <div>
+      <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">{label}</span>
+      <DateField label={label} clearable value={value[k]} onChange={(d) => onChange({ ...value, [k]: d })} placeholder="Not set" />
+      <span className="mt-1.5 block px-1 text-xs leading-snug text-muted">{value[k] ? setHint : emptyHint}</span>
+    </div>
   );
   return (
-    <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+    <div className="grid grid-cols-1 gap-x-3 gap-y-4 min-[440px]:grid-cols-2">
       {f('startDate', 'Semester start', 'Not set: starts at your first logged day')}
       {f('internal1Date', 'Internal 1: last counted day', 'Not set: every day counts for Internal 1', 'Counts up to and including this day.')}
       {f('internal2StartDate', 'Internal 2: first counted day', 'Not set: the day after Internal 1', 'Days between the two internals are paused automatically.')}
@@ -165,14 +180,16 @@ function SemesterSection({ semester, onSave }: { semester: Semester; onSave: (s:
       title="Semester dates"
       description="All optional and changeable any time. Everything is recalculated from your logged days, so nothing is lost when a date changes."
     >
-      <SemesterFields value={v} onChange={setV} />
+      <div className="card p-4">
+        <SemesterFields value={v} onChange={setV} />
+      </div>
       {dirty && (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button variant="primary" disabled={!!err} onClick={() => { onSave(v); notify('Dates saved', 'success'); }}>
+        <div className="pop mt-3 flex flex-wrap items-center gap-2">
+          <Button variant="primary" icon="check" disabled={!!err} onClick={() => { onSave(v); notify('Dates saved', 'success'); }}>
             Save dates
           </Button>
           <Button variant="ghost" onClick={() => setV(semester)}>Cancel</Button>
-          {err && <span className="text-sm text-short">{err}</span>}
+          {err && <span className="px-1 text-sm text-short">{err}</span>}
         </div>
       )}
     </Section>
@@ -187,6 +204,7 @@ function CutoffSection({ cutoffs, rounding, onSave }: { cutoffs: Cutoffs; roundi
   const dirty = JSON.stringify(c) !== JSON.stringify(cutoffs);
   return (
     <Section id="cutoffs" title="Attendance needed">
+      <div className="card p-4">
       <div className="grid grid-cols-3 gap-3">
         {WINDOWS.map((w) => (
           <Field key={w} label={WINDOW_LABEL[w]}>
@@ -207,20 +225,21 @@ function CutoffSection({ cutoffs, rounding, onSave }: { cutoffs: Cutoffs; roundi
         ))}
       </div>
       {dirty && (
-        <div className="mt-3 flex gap-3">
-          <Button variant="primary" disabled={!valid} onClick={() => { onSave(c, rounding); notify('Cutoffs saved', 'success'); }}>
+        <div className="pop mt-3 flex gap-2">
+          <Button variant="primary" icon="check" disabled={!valid} onClick={() => { onSave(c, rounding); notify('Cutoffs saved', 'success'); }}>
             Save cutoffs
           </Button>
           <Button variant="ghost" onClick={() => setC(cutoffs)}>Cancel</Button>
         </div>
       )}
-      <div className="mt-4">
+      <div className="mt-4 border-t border-line pt-3">
         <Toggle
           checked={rounding}
           onChange={(r) => onSave(cutoffs, r)}
           label="Round percentages"
           description={rounding ? '79.5% rounds to 80% and passes an 80% cutoff.' : 'Off: the exact value is compared, so 79.5% is short of 80%.'}
         />
+      </div>
       </div>
     </Section>
   );
@@ -236,7 +255,7 @@ function ElectivesSection() {
       {groups.length === 0 ? (
         <Empty title="No elective groups">Give a subject a group (e.g. ELECTIVE_5) to make it an elective option.</Empty>
       ) : (
-        <div className="space-y-3">
+        <div className="card space-y-4 p-4">
           {groups.map((g) => (
             <Field key={g} label={groupLabel(g)}>
               <select
@@ -292,14 +311,16 @@ function SubjectsSection() {
       {data.subjects.length === 0 ? (
         <Empty title="No subjects yet">Add one, or load a timetable from the Timetable tab.</Empty>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul className="card divide-y divide-line overflow-hidden">
           {data.subjects.map((s) => (
             <li key={s.id}>
-              <button type="button" onClick={() => setEditing(s)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-raised">
-                <SubjectDot color={s.color} />
+              <button type="button" onClick={() => setEditing(s)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-raised/60">
+                <span className={cx(!s.tracked && 'opacity-50')}>
+                  <SubjectBadge subject={s} size={38} />
+                </span>
                 <span className="min-w-0 flex-1">
-                  <span className={cx('block truncate font-medium', !s.tracked && 'text-muted')}>{s.name}</span>
-                  <span className="block truncate text-xs text-muted">
+                  <span className={cx('block truncate text-[15px] font-semibold tracking-[-0.015em]', !s.tracked && 'text-muted')}>{s.name}</span>
+                  <span className="block truncate text-[13px] text-muted">
                     {s.code || 'No code'}
                     {s.group && ` · ${groupLabel(s.group)} option`}
                     {!s.tracked && ' · not tracked'}
@@ -345,10 +366,15 @@ function SubjectSheet({ initial, isNew, groups, onClose, onSave, onDelete }: { i
       title={isNew ? 'Add subject' : 'Edit subject'}
       footer={
         <div className="flex gap-2">
-          {!isNew && <Button variant="danger" icon="trash" onClick={onDelete}>Delete</Button>}
-          <Button variant="primary" size="lg" className="flex-1" disabled={!s.name.trim()} onClick={() => onSave({ ...s, name: s.name.trim(), short: s.short.trim() || s.name.trim(), group: s.group?.trim() || null })}>
-            Save subject
-          </Button>
+          {!isNew && <Button variant="danger" size="lg" icon="trash" onClick={onDelete}>Delete</Button>}
+          <CtaButton
+            className="flex-1"
+            label="Save subject"
+            icon="check"
+            tone={s.name.trim() ? 'ink' : 'quiet'}
+            disabled={!s.name.trim()}
+            onClick={() => onSave({ ...s, name: s.name.trim(), short: s.short.trim() || s.name.trim(), group: s.group?.trim() || null })}
+          />
         </div>
       }
     >
@@ -371,7 +397,7 @@ function SubjectSheet({ initial, isNew, groups, onClose, onSave, onDelete }: { i
           </datalist>
         </Field>
         <div>
-          <span className="mb-1.5 block text-sm font-medium text-muted">Colour</span>
+          <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">Colour</span>
           <div className="flex flex-wrap gap-2">
             {PALETTE.map((c) => (
               <button
@@ -380,7 +406,7 @@ function SubjectSheet({ initial, isNew, groups, onClose, onSave, onDelete }: { i
                 aria-label={`Colour ${c}`}
                 aria-pressed={s.color === c}
                 onClick={() => set({ color: c })}
-                className={cx('size-9 rounded-full border-2', s.color === c ? 'border-fg' : 'border-transparent')}
+                className={cx('press size-10 rounded-full ring-offset-2 ring-offset-surface', s.color === c && 'ring-2 ring-fg')}
                 style={{ background: c }}
               />
             ))}
@@ -410,13 +436,15 @@ function PausesSection() {
       {pauses.length === 0 ? (
         <Empty title="No pauses" />
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul className="card divide-y divide-line overflow-hidden">
           {pauses.map((x) => (
-            <li key={x.id} className="flex min-h-14 items-center gap-3 pl-4 pr-2">
-              <Icon name="pause" size={18} className="text-paused" />
+            <li key={x.id} className="flex min-h-16 items-center gap-3 pr-2 pl-4">
+              <span className="flex size-9 items-center justify-center rounded-full bg-paused-soft text-paused">
+                <Icon name="pause" size={18} />
+              </span>
               <span className="flex-1">
-                <span className="block font-medium">{x.label || 'Pause'}</span>
-                <span className="block text-sm text-muted">
+                <span className="block text-[15px] font-semibold tracking-[-0.015em]">{x.label || 'Pause'}</span>
+                <span className="block text-[13px] text-muted tnum">
                   {formatDate(x.from)} – {formatDate(x.to)}
                 </span>
               </span>
@@ -429,7 +457,7 @@ function PausesSection() {
         open={open}
         onClose={() => setOpen(false)}
         title="Add a pause"
-        footer={<Button variant="primary" size="lg" className="w-full" disabled={!valid} onClick={() => { savePause(uid, { ...p, label: p.label.trim() }); setOpen(false); }}>Save pause</Button>}
+        footer={<CtaButton label="Save pause" icon="check" tone={valid ? 'ink' : 'quiet'} disabled={!valid} onClick={() => { savePause(uid, { ...p, label: p.label.trim() }); setOpen(false); }} />}
       >
         <div className="space-y-4">
           <Field label="Label">
@@ -437,10 +465,10 @@ function PausesSection() {
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="From">
-              <input type="date" className={inputClass} value={p.from} onChange={(e) => setP({ ...p, from: e.target.value })} />
+              <DateField label="From" value={p.from} onChange={(d) => setP({ ...p, from: d ?? '' })} />
             </Field>
             <Field label="To" hint={valid ? undefined : '“To” must be on or after “From”.'}>
-              <input type="date" className={inputClass} value={p.to} onChange={(e) => setP({ ...p, to: e.target.value })} />
+              <DateField label="To" value={p.to} onChange={(d) => setP({ ...p, to: d ?? '' })} />
             </Field>
           </div>
         </div>
@@ -470,15 +498,15 @@ function BaselinesSection() {
       {list.length === 0 ? (
         <Empty title="Not synced yet" />
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul className="card divide-y divide-line overflow-hidden">
           {list.map((x) => {
             const s = byId.get(x.subjectId);
             return (
-              <li key={x.id} className="flex min-h-14 items-center gap-3 pl-4 pr-2">
-                {s && <SubjectDot color={s.color} />}
+              <li key={x.id} className="flex min-h-16 items-center gap-3 pr-2 pl-4">
+                <SubjectBadge subject={s} size={38} />
                 <button type="button" className="min-w-0 flex-1 py-2 text-left" onClick={() => setB(x)}>
-                  <span className="block truncate font-medium">{s?.name ?? 'Unknown subject'}</span>
-                  <span className="block text-sm text-muted tabular-nums">
+                  <span className="block truncate text-[15px] font-semibold tracking-[-0.015em]">{s?.name ?? 'Unknown subject'}</span>
+                  <span className="block text-[13px] text-muted tnum">
                     {WINDOW_LABEL[x.window]} · {x.attended}/{x.held} as of {formatDate(x.asOfDate)}
                   </span>
                 </button>
@@ -492,7 +520,7 @@ function BaselinesSection() {
         open={b !== null}
         onClose={() => setB(null)}
         title="Portal sync"
-        footer={<Button variant="primary" size="lg" className="w-full" disabled={!!err} onClick={() => { if (b) saveBaseline(uid, b); setB(null); }}>Save</Button>}
+        footer={<CtaButton label="Save" icon="check" tone={err ? 'quiet' : 'ink'} disabled={!!err} onClick={() => { if (b) saveBaseline(uid, b); setB(null); }} />}
       >
         {b && (
           <div className="space-y-4">
@@ -502,11 +530,11 @@ function BaselinesSection() {
               </select>
             </Field>
             <div>
-              <span className="mb-1.5 block text-sm font-medium text-muted">Window</span>
+              <span className="mb-1.5 block px-1 text-[13px] font-medium text-muted">Window</span>
               <Segmented<WindowKey> label="Window" value={b.window} onChange={(w) => setB({ ...b, window: w })} options={WINDOWS.map((w) => ({ value: w, label: WINDOW_LABEL[w] }))} />
             </div>
             <Field label="As of date" hint="Days you logged on or before this date are ignored for this subject and window.">
-              <input type="date" className={inputClass} value={b.asOfDate} onChange={(e) => setB({ ...b, asOfDate: e.target.value })} />
+              <DateField label="As of date" value={b.asOfDate} onChange={(d) => setB({ ...b, asOfDate: d ?? '' })} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <NumberField label="Held" value={b.held} onChange={(held) => setB({ ...b, held })} />

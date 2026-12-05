@@ -615,3 +615,44 @@ export function eligibilitySummary(reports: readonly SubjectReport[]): Record<Wi
   }
   return out;
 }
+
+// ───────────────────────────── Overall trend ─────────────────────────────
+
+export interface TrendPoint {
+  date: DateStr;
+  attended: number;
+  held: number;
+  /** null until something has been held. */
+  pct: number | null;
+}
+
+/** All tracked subjects added together, as of `at` (portal baselines included). */
+export function overallTally(data: AttendanceData, window: WindowKey, at: DateStr): { attended: number; held: number } {
+  let attended = 0;
+  let held = 0;
+  for (const s of relevantSubjects(data)) {
+    const t = tally(data, s.id, window, at);
+    attended += t.attended;
+    held += t.held;
+  }
+  return { attended, held };
+}
+
+/**
+ * How the overall percentage for a window moved: one point per week from the window's
+ * start up to today (or its end), plus the latest day. Only for display: eligibility is
+ * always judged per subject.
+ */
+export function overallTrend(data: AttendanceData, window: WindowKey, today: DateStr): TrendPoint[] {
+  const range = windowRange(window, data);
+  if (!range) return [];
+  const last = range.to ? minDate(range.to, today) : today;
+  if (last < range.from) return [];
+  const dates: DateStr[] = [];
+  for (let d = range.from; d < last; d = addDays(d, 7)) dates.push(d);
+  dates.push(last);
+  return dates.map((date) => {
+    const t = overallTally(data, window, date);
+    return { date, ...t, pct: t.held > 0 ? (t.attended / t.held) * 100 : null };
+  });
+}

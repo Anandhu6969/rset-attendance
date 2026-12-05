@@ -20,8 +20,25 @@ import { addDays, formatDate, weekday, WEEKDAY_LONG, type DateStr } from '../lib
 import { useData } from '../data/store';
 import { deleteDay, saveDay } from '../data/repo';
 import { notify } from '../data/notify';
-import { Icon } from '../components/icons';
-import { Button, IconButton, Page, Pill, Segmented, Sheet, Stepper, SubjectDot, SubjectLabel, cx, inputClass, plural } from '../components/ui';
+import { Icon, type IconName } from '../components/icons';
+import {
+  Button,
+  CtaButton,
+  FrostChip,
+  HeroBar,
+  HeroTitle,
+  IconButton,
+  Pill,
+  Screen,
+  Segmented,
+  Sheet,
+  Stepper,
+  SubjectBadge,
+  SubjectDot,
+  cx,
+  inputClass,
+  plural,
+} from '../components/ui';
 import { groupLabel } from './labels';
 
 interface Draft {
@@ -62,6 +79,8 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
   const pending = isHome ? pendingDays(data, today) : [];
   const confirmed = !!rec?.confirmed;
   const counted = cur.entries.filter((e) => e.status !== 'cancelled');
+  const heldCount = counted.reduce((n, e) => n + e.weight, 0);
+  const attendedCount = counted.filter((e) => e.status === 'present').reduce((n, e) => n + e.weight, 0);
 
   const edit = (fn: (d: Draft) => void) => {
     const next = structuredClone(cur);
@@ -84,45 +103,77 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
       d.entries = [...defaultEntries(date, data.timetables, value), ...d.entries.filter((e) => e.extra)];
     });
 
-  const title = date === today ? 'Today' : formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' });
   const go = (d: DateStr) => navigate(d === today ? '/' : `/day/${d}`);
 
   // ── Primary action ──
-  let primary: { label: string; onClick?: () => void; disabled?: boolean; icon?: 'check' } = { label: '' };
-  if (dirty) primary = { label: isFuture && !cur.holiday ? 'Save plan' : 'Save day', icon: 'check', onClick: () => persist(cur, 'Saved') };
-  else if (cur.holiday) primary = { label: 'Holiday — nothing counts', disabled: true };
-  else if (confirmed) primary = { label: 'Confirmed', icon: 'check', disabled: true };
-  else if (cur.entries.length === 0) primary = { label: 'No classes', disabled: true };
-  else if (isFuture) primary = { label: 'Can confirm on the day', disabled: true };
-  else primary = { label: 'All as per timetable', icon: 'check', onClick: () => persist(cur, `${formatDate(date)} confirmed`) };
+  let primary: { label: string; onClick?: () => void; icon: IconName } = { label: '', icon: 'check' };
+  if (dirty) primary = { label: isFuture && !cur.holiday ? 'Save plan' : 'Save day', onClick: () => persist(cur, 'Saved'), icon: 'check' };
+  else if (cur.holiday) primary = { label: 'Holiday — nothing counts', icon: 'holiday' };
+  else if (confirmed) primary = { label: 'Confirmed', icon: 'check' };
+  else if (cur.entries.length === 0) primary = { label: 'No classes', icon: 'minus' };
+  else if (isFuture) primary = { label: 'Can confirm on the day', icon: 'arrowRight' };
+  else primary = { label: 'All as per timetable', onClick: () => persist(cur, `${formatDate(date)} confirmed`), icon: 'check' };
 
   return (
-    <Page
-      title={title}
-      back={isHome ? undefined : '/calendar'}
-      actions={
+    <Screen
+      dock={
+        <div className="flex flex-col gap-2">
+          <div className="flex gap-2">
+            {!cur.holiday && (
+              <Button size="sm" variant="surface" icon="holiday" className="flex-1" onClick={() => persist({ ...cur, holiday: true }, `${formatDate(date)} marked as holiday`)}>
+                Holiday
+              </Button>
+            )}
+            <Button size="sm" variant="surface" icon="plus" className="flex-1" onClick={() => setExtraOpen(true)} disabled={cur.holiday}>
+              Extra period
+            </Button>
+            {dirty && (
+              <Button size="sm" variant="surface" onClick={() => setDraft(null)}>
+                Undo
+              </Button>
+            )}
+          </div>
+          <CtaButton label={primary.label} icon={primary.icon} tone={primary.onClick ? 'ink' : 'quiet'} disabled={!primary.onClick} onClick={primary.onClick} />
+        </div>
+      }
+      hero={
         <>
-          <IconButton icon="left" label="Previous day" onClick={() => go(addDays(date, -1))} />
-          <IconButton icon="right" label="Next day" onClick={() => go(addDays(date, 1))} />
+          <HeroBar
+            back={isHome ? undefined : '/calendar'}
+            title={<span className="tnum">{formatDate(date)}</span>}
+            actions={
+              <>
+                <IconButton tone="frost" icon="arrowLeft" label="Previous day" onClick={() => go(addDays(date, -1))} />
+                <IconButton tone="frost" icon="arrowRight" label="Next day" onClick={() => go(addDays(date, 1))} />
+              </>
+            }
+          />
+          <HeroTitle>{date === today ? 'Today' : WEEKDAY_LONG[weekday(date)]}</HeroTitle>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <DayStateChip state={state} isFuture={isFuture} isToday={date === today} hasRecord={!!rec} />
+            {!cur.holiday && cur.entries.length > 0 && (
+              <FrostChip>
+                <span className="tnum">
+                  {plural(heldCount, 'period')} · {attendedCount} attended
+                </span>
+              </FrostChip>
+            )}
+          </div>
         </>
       }
     >
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
-        <span>{formatDate(date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span>
-        <DayStatePill state={state} isFuture={isFuture} isToday={date === today} hasRecord={!!rec} />
-      </div>
-
       {pending.length > 0 && (
-        <Link
-          to="/pending"
-          className="mt-4 flex min-h-12 items-center gap-3 rounded-2xl border border-warn/40 bg-warn-soft px-4 py-3 text-warn"
-        >
-          <Icon name="alert" />
-          <span className="flex-1 text-[15px] font-medium">
-            {plural(pending.length, 'day')} unconfirmed — not counted yet
+        <Link to="/pending" className="press card mb-4 flex min-h-16 items-center gap-3 px-4 py-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-warn-soft text-warn">
+            <Icon name="alert" />
           </span>
-          <span className="text-sm font-semibold">Review</span>
-          <Icon name="right" size={18} />
+          <span className="flex-1">
+            <span className="block text-[15px] font-semibold tracking-[-0.015em]">{plural(pending.length, 'day')} unconfirmed</span>
+            <span className="block text-sm text-muted">Not counted yet</span>
+          </span>
+          <span className="flex items-center gap-1 text-sm font-semibold">
+            Review <Icon name="arrowRight" size={18} />
+          </span>
         </Link>
       )}
 
@@ -133,13 +184,13 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
         </Notice>
       )}
 
-      <div className="mt-5 flex items-center gap-3">
-        <label htmlFor="follows" className="text-sm text-muted">
+      <div className="card mb-4 flex items-center gap-3 py-2 pr-2 pl-4">
+        <label htmlFor="follows" className="text-sm font-medium text-muted">
           Timetable
         </label>
         <select
           id="follows"
-          className={cx(inputClass, 'w-auto flex-1')}
+          className={cx(inputClass, 'min-h-11 w-auto flex-1 font-medium')}
           value={cur.followsDay ?? ''}
           onChange={(e) => setFollows(e.target.value ? Number(e.target.value) : null)}
         >
@@ -153,21 +204,21 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
       </div>
 
       {cur.holiday ? (
-        <div className="mt-5 rounded-2xl border border-line bg-surface px-5 py-6 text-center">
-          <Icon name="sun" size={28} className="mx-auto text-muted" />
-          <p className="mt-2 font-medium">Holiday</p>
+        <div className="card px-6 py-9 text-center">
+          <Icon name="holiday" size={34} className="mx-auto text-accent" />
+          <p className="mt-3 text-lg font-semibold tracking-[-0.02em]">Holiday</p>
           <p className="mt-1 text-sm text-muted">Every period on this day is treated as not held.</p>
-          <Button className="mt-4" size="sm" onClick={() => edit((d) => void (d.holiday = false))}>
+          <Button className="mt-5" size="sm" onClick={() => edit((d) => void (d.holiday = false))}>
             Not a holiday
           </Button>
         </div>
       ) : cur.entries.length === 0 ? (
-        <div className="mt-5 rounded-2xl border border-dashed border-line px-5 py-8 text-center">
-          <p className="font-medium">No classes on {WEEKDAY_LONG[cur.followsDay ?? weekday(date)]}</p>
+        <div className="rounded-[1.375rem] border border-dashed border-muted/35 px-6 py-9 text-center">
+          <p className="font-semibold">No classes on {WEEKDAY_LONG[cur.followsDay ?? weekday(date)]}</p>
           <p className="mt-1 text-sm text-muted">If college is working, pick whose timetable it follows above, or add an extra period.</p>
         </div>
       ) : (
-        <ol className="mt-4 space-y-2.5">
+        <ol className="space-y-2.5">
           {cur.entries.map((e, i) => (
             <EntryRow
               key={`${e.period}-${i}`}
@@ -193,18 +244,14 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
         </ol>
       )}
 
-      {!cur.holiday && cur.entries.length > 0 && (
-        <p className="mt-3 text-sm text-muted">
-          {plural(counted.reduce((n, e) => n + e.weight, 0), 'period')} held ·{' '}
-          {counted.filter((e) => e.status === 'present').reduce((n, e) => n + e.weight, 0)} attended
-          {isFuture && !cur.holiday && ' · future days are saved as a plan and confirmed on the day'}
-        </p>
+      {isFuture && !cur.holiday && cur.entries.length > 0 && (
+        <p className="mt-3 px-1 text-sm text-muted">Future days are saved as a plan and confirmed on the day.</p>
       )}
 
       {(confirmed || rec) && !dirty && (
         <button
           type="button"
-          className="mt-6 text-sm text-muted underline underline-offset-4 hover:text-fg"
+          className="mt-6 px-1 text-sm text-muted underline underline-offset-4 hover:text-fg"
           onClick={() => {
             if (confirm('Clear everything logged for this day? It will go back to the timetable default and count as unconfirmed.')) {
               deleteDay(uid, date);
@@ -217,31 +264,7 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
       )}
 
       {/* Room for the docked action bar */}
-      <div aria-hidden="true" className="h-36" />
-
-      {/* Action bar, docked above the tab bar */}
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-bg/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-xl flex-col gap-2 px-4 py-3">
-          <div className="flex gap-2">
-            {!cur.holiday && (
-              <Button size="sm" icon="sun" className="flex-1" onClick={() => persist({ ...cur, holiday: true }, `${formatDate(date)} marked as holiday`)}>
-                Holiday
-              </Button>
-            )}
-            <Button size="sm" icon="plus" className="flex-1" onClick={() => setExtraOpen(true)} disabled={cur.holiday}>
-              Extra period
-            </Button>
-            {dirty && (
-              <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
-                Undo
-              </Button>
-            )}
-          </div>
-          <Button size="lg" variant={primary.onClick ? 'primary' : 'secondary'} icon={primary.icon} disabled={primary.disabled} onClick={primary.onClick}>
-            {primary.label}
-          </Button>
-        </div>
-      </div>
+      <div aria-hidden="true" className="h-32" />
 
       <ExtraPeriodSheet
         open={extraOpen}
@@ -255,7 +278,7 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
           setExtraOpen(false);
         }}
       />
-    </Page>
+    </Screen>
   );
 }
 
@@ -267,23 +290,40 @@ function outsideText(date: DateStr, start: DateStr | null, end: DateStr | null):
 
 function Notice({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'paused' }) {
   return (
-    <p
-      className={cx(
-        'mt-4 rounded-2xl border px-4 py-3 text-sm',
-        tone === 'paused' ? 'border-paused/40 bg-paused-soft text-paused' : 'border-line bg-surface text-muted',
-      )}
-    >
+    <p className={cx('mb-4 rounded-[1.375rem] px-5 py-4 text-sm leading-snug', tone === 'paused' ? 'bg-paused-soft text-paused' : 'card text-muted')}>
       {children}
     </p>
   );
 }
 
+/** Day state as a frosted chip on the gradient. */
+function DayStateChip({ state, isFuture, isToday, hasRecord }: { state: ReturnType<typeof dayState>; isFuture: boolean; isToday: boolean; hasRecord: boolean }) {
+  switch (state) {
+    case 'confirmed':
+      return <FrostChip icon="check">Confirmed</FrostChip>;
+    case 'holiday':
+      return <FrostChip icon="holiday">Holiday</FrostChip>;
+    case 'paused':
+      return <FrostChip icon="pause">Paused</FrostChip>;
+    case 'pending':
+      return <FrostChip icon="alert">Not confirmed</FrostChip>;
+    case 'noclass':
+      return <FrostChip>No classes</FrostChip>;
+    case 'outside':
+      return <FrostChip>Outside semester</FrostChip>;
+    case 'upcoming':
+      if (isToday) return <FrostChip>Not confirmed yet</FrostChip>;
+      return <FrostChip>{isFuture && hasRecord ? 'Planned' : 'Upcoming'}</FrostChip>;
+  }
+}
+
+/** Day state as a pill on light surfaces (calendar legend, lists). */
 export function DayStatePill({ state, isFuture, isToday, hasRecord }: { state: ReturnType<typeof dayState>; isFuture: boolean; isToday: boolean; hasRecord: boolean }) {
   switch (state) {
     case 'confirmed':
       return <Pill tone="bg-safe-soft text-safe" icon="check">Confirmed</Pill>;
     case 'holiday':
-      return <Pill tone="bg-raised text-fg" icon="sun">Holiday</Pill>;
+      return <Pill tone="bg-raised text-fg" icon="holiday">Holiday</Pill>;
     case 'paused':
       return <Pill tone="bg-paused-soft text-paused" icon="pause">Paused</Pill>;
     case 'pending':
@@ -326,88 +366,83 @@ function EntryRow({
   const scheduledSubject = resolved ? subjectsById.get(resolved) : undefined;
   const unresolvedGroup = !resolved && isGroupRef(entry.scheduledRef, subjects) ? entry.scheduledRef : null;
   const cancelled = entry.status === 'cancelled';
+  const time = entry.start ? `${entry.start}${entry.end ? `–${entry.end}` : ''}` : null;
 
   return (
-    <li className={cx('rounded-2xl border bg-surface p-3', swapped ? 'border-accent/50' : 'border-line')}>
-      <div className="flex items-start gap-3">
-        <div className="w-12 shrink-0 pt-0.5 text-center">
-          <div className="text-[15px] font-semibold">{entry.extra ? 'Extra' : `P${entry.period}`}</div>
-          {entry.start && <div className="text-xs text-muted tabular-nums">{entry.start}</div>}
+    <li className={cx('card p-3.5 transition-shadow', swapped && 'ring-1 ring-accent/45')}>
+      <div className="flex items-center gap-3">
+        <div className={cx('transition-opacity', cancelled && 'opacity-45')}>
+          <SubjectBadge subject={actualSubject} size={42} />
         </div>
-        <div className={cx('min-w-0 flex-1 pt-0.5', cancelled && 'opacity-55')}>
-          {swapped ? (
-            <>
-              <div className="flex items-center gap-1.5 text-sm text-muted">
-                <span className="truncate line-through decoration-muted/60">
-                  {scheduledSubject?.short ?? (entry.scheduledRef ? groupLabel(entry.scheduledRef) : '—')}
-                </span>
-                <Icon name="right" size={14} />
-                <span className="font-medium text-accent">Swapped</span>
-              </div>
-              <div className="text-[15px] font-medium">
-                <SubjectLabel subject={actualSubject} />
-              </div>
-            </>
-          ) : unresolvedGroup ? (
+        <div className={cx('min-w-0 flex-1 transition-opacity', cancelled && 'opacity-55')}>
+          {unresolvedGroup ? (
             <div className="text-[15px]">
-              <span className="font-medium">{groupLabel(unresolvedGroup)}</span>
+              <span className="font-semibold">{groupLabel(unresolvedGroup)}</span>
               <Link to="/settings#electives" className="ml-2 text-sm text-warn underline underline-offset-4">
                 Choose your elective
               </Link>
             </div>
           ) : (
-            <div className="text-[15px] font-medium">
-              <SubjectLabel subject={actualSubject} fallback={entry.scheduledRef ?? 'No subject'} />
+            <div className={cx('truncate text-[16px] font-semibold tracking-[-0.02em]', !actualSubject && 'text-muted italic')}>
+              {actualSubject ? actualSubject.short || actualSubject.name : entry.scheduledRef ?? 'No subject'}
             </div>
           )}
-          <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted">
+          <div className="mt-0.5 flex flex-wrap gap-x-2 text-[13px] text-muted tnum">
+            <span>{entry.extra ? 'Extra period' : `P${entry.period}`}</span>
+            {time && <span>{time}</span>}
             {entry.weight !== 1 && <span>counts as {entry.weight}</span>}
             {actualSubject && !actualSubject.tracked && <span>not tracked</span>}
           </div>
+          {swapped && (
+            <div className="mt-0.5 flex items-center gap-1 text-[13px] font-medium text-accent">
+              <Icon name="swap" size={14} />
+              Swapped from {scheduledSubject?.short ?? (entry.scheduledRef ? groupLabel(entry.scheduledRef) : '—')}
+            </div>
+          )}
         </div>
         {entry.extra ? (
-          <IconButton icon="trash" label="Remove extra period" onClick={onRemove} className="-mt-1 -mr-1" />
+          <IconButton icon="trash" label="Remove extra period" tone="raised" onClick={onRemove} />
         ) : (
           <IconButton
             icon="swap"
             label="Swapped — another teacher took this period"
+            tone={swapOpen || swapped ? 'ink' : 'raised'}
             onClick={onToggleSwap}
             aria-expanded={swapOpen}
-            className={cx('-mt-1 -mr-1', (swapOpen || swapped) && 'bg-accent-soft text-accent')}
           />
         )}
       </div>
 
-      <div className="mt-2.5">
+      <div className="mt-3">
         <Segmented label={`Status for period ${entry.period}`} value={entry.status} options={STATUS_OPTIONS} onChange={onStatus} />
       </div>
 
-      {swapOpen && (
-        <div className="mt-3 border-t border-line pt-3">
-          <p className="mb-2 text-sm text-muted">Which subject did this period count for?</p>
-          <div className="flex flex-wrap gap-2">
-            {subjects.map((s) => {
-              const on = (actual ?? '') === s.id;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => onSwap(s.id)}
-                  aria-pressed={on}
-                  className={cx(
-                    'inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm',
-                    on ? 'border-accent bg-accent-soft text-fg' : 'border-line bg-raised text-fg hover:border-muted/50',
-                  )}
-                >
-                  <SubjectDot color={s.color} />
-                  {s.short || s.name}
-                  {s.id === resolved && <span className="text-xs text-muted">(scheduled)</span>}
-                </button>
-              );
-            })}
+      <div className="collapse" data-open={swapOpen}>
+        <div>
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="mb-2.5 text-sm text-muted">Which subject did this period count for?</p>
+            <div className="flex flex-wrap gap-2">
+              {subjects.map((s) => {
+                const on = (actual ?? '') === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    tabIndex={swapOpen ? 0 : -1}
+                    onClick={() => onSwap(s.id)}
+                    aria-pressed={on}
+                    className={cx('press inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium', on ? 'bg-ink text-on-ink' : 'bg-raised text-fg hover:bg-line')}
+                  >
+                    <SubjectDot color={s.color} />
+                    {s.short || s.name}
+                    {s.id === resolved && <span className={cx('text-xs', on ? 'opacity-70' : 'text-muted')}>(scheduled)</span>}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      )}
+      </div>
     </li>
   );
 }
@@ -432,10 +467,10 @@ function ExtraPeriodSheet({
       onClose={onClose}
       title="Add an extra period"
       footer={
-        <Button
-          variant="primary"
-          size="lg"
-          className="w-full"
+        <CtaButton
+          label="Add period"
+          icon="plus"
+          tone={sid ? 'ink' : 'quiet'}
           disabled={!sid}
           onClick={() => {
             if (sid) onAdd(sid, status, weight);
@@ -443,12 +478,10 @@ function ExtraPeriodSheet({
             setStatus('present');
             setWeight(1);
           }}
-        >
-          Add period
-        </Button>
+        />
       }
     >
-      <p className="mb-2 text-sm text-muted">Subject</p>
+      <p className="mb-2.5 text-sm font-medium text-muted">Subject</p>
       <div className="flex flex-wrap gap-2">
         {subjects.map((s) => (
           <button
@@ -456,17 +489,14 @@ function ExtraPeriodSheet({
             type="button"
             aria-pressed={sid === s.id}
             onClick={() => setSid(s.id)}
-            className={cx(
-              'inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-sm',
-              sid === s.id ? 'border-accent bg-accent-soft' : 'border-line bg-raised hover:border-muted/50',
-            )}
+            className={cx('press inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium', sid === s.id ? 'bg-ink text-on-ink' : 'bg-raised hover:bg-line')}
           >
             <SubjectDot color={s.color} />
             {s.short || s.name}
           </button>
         ))}
       </div>
-      <p className="mt-5 mb-2 text-sm text-muted">Were you there?</p>
+      <p className="mt-6 mb-2.5 text-sm font-medium text-muted">Were you there?</p>
       <Segmented
         label="Attendance"
         value={status}
@@ -476,11 +506,10 @@ function ExtraPeriodSheet({
           { value: 'absent', label: 'Absent', tone: 'short' },
         ]}
       />
-      <div className="mt-5 flex items-center justify-between">
-        <span className="text-sm text-muted">Counts as</span>
+      <div className="mt-6 flex items-center justify-between">
+        <span className="text-sm font-medium text-muted">Counts as</span>
         <Stepper label="periods" value={weight} min={1} max={6} onChange={setWeight} />
       </div>
     </Sheet>
   );
 }
-

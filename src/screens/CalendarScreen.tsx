@@ -1,23 +1,33 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { dayState, type DayState } from '../lib/attendance';
-import { addDays, makeDate, monthOf, weekday } from '../lib/dates';
+import { addDays, formatDate, makeDate, monthOf, weekday, MONTH_LONG } from '../lib/dates';
 import { useData } from '../data/store';
-import { IconButton, Page, cx } from '../components/ui';
+import { FrostChip, HeroBar, HeroTitle, IconButton, Screen, cx, plural } from '../components/ui';
 
 const STATE_STYLE: Record<DayState, string> = {
   confirmed: 'bg-safe-soft text-safe',
   pending: 'bg-warn-soft text-warn',
-  holiday: 'bg-raised text-fg ring-1 ring-inset ring-muted/40',
+  holiday: 'bg-raised text-fg ring-1 ring-inset ring-muted/45',
   paused: 'bg-paused-soft text-paused',
   noclass: 'text-muted',
   upcoming: 'text-fg',
-  outside: 'text-muted/50',
+  outside: 'text-muted/55',
+};
+
+const STATE_NAME: Record<DayState, string> = {
+  confirmed: 'confirmed',
+  pending: 'not confirmed',
+  holiday: 'holiday',
+  paused: 'paused',
+  noclass: 'no classes',
+  upcoming: 'upcoming',
+  outside: 'outside the semester',
 };
 
 const LEGEND: Array<{ state: DayState; label: string }> = [
   { state: 'confirmed', label: 'Confirmed' },
-  { state: 'pending', label: 'Pending' },
+  { state: 'pending', label: 'Not confirmed' },
   { state: 'holiday', label: 'Holiday' },
   { state: 'paused', label: 'Paused' },
 ];
@@ -26,71 +36,101 @@ export function CalendarScreen() {
   const { data, today } = useData();
   const navigate = useNavigate();
   const [cursor, setCursor] = useState(() => monthOf(today));
+  const [dir, setDir] = useState(0);
 
   const cells = useMemo(() => {
     const first = makeDate(cursor.year, cursor.month, 1);
     const start = addDays(first, -(weekday(first) - 1)); // back to Monday
     return Array.from({ length: 42 }, (_, i) => addDays(start, i));
   }, [cursor]);
-  const visible = cells[35].slice(5, 7) === String(cursor.month).padStart(2, '0') ? cells : cells.slice(0, 35);
+  const mm = String(cursor.month).padStart(2, '0');
+  const visible = cells[35].slice(5, 7) === mm ? cells : cells.slice(0, 35);
+  const states = visible.map((d) => dayState(d, data, today));
+
+  const inMonth = visible.map((d, i) => ({ d, s: states[i] })).filter((x) => x.d.slice(5, 7) === mm);
+  const confirmed = inMonth.filter((x) => x.s === 'confirmed').length;
+  const pending = inMonth.filter((x) => x.s === 'pending').length;
+  const holidays = inMonth.filter((x) => x.s === 'holiday').length;
 
   const shift = (n: number) => {
     const m = cursor.month - 1 + n;
-    setCursor({ year: cursor.year + Math.floor(m / 12), month: ((m % 12) + 12) % 12 + 1 });
+    setDir(n);
+    setCursor({ year: cursor.year + Math.floor(m / 12), month: (((m % 12) + 12) % 12) + 1 });
   };
-  const monthName = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(cursor.year, cursor.month - 1, 1)),
-  );
+  const monthName = `${MONTH_LONG[cursor.month]} ${cursor.year}`;
 
   return (
-    <Page title="Calendar">
-      <div className="flex items-center justify-between">
-        <IconButton icon="left" label="Previous month" onClick={() => shift(-1)} />
-        <h2 className="text-base font-semibold">{monthName}</h2>
-        <IconButton icon="right" label="Next month" onClick={() => shift(1)} />
-      </div>
-
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs text-muted" aria-hidden="true">
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-          <div key={i} className="py-1">
-            {d}
+    <Screen
+      hero={
+        <>
+          <HeroBar
+            title={<span className="tnum">{cursor.year}</span>}
+            actions={
+              <>
+                <IconButton tone="frost" icon="arrowLeft" label="Previous month" onClick={() => shift(-1)} />
+                <IconButton tone="frost" icon="arrowRight" label="Next month" onClick={() => shift(1)} />
+              </>
+            }
+          />
+          <HeroTitle>{MONTH_LONG[cursor.month]}</HeroTitle>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <FrostChip icon="check">{confirmed} confirmed</FrostChip>
+            {pending > 0 && <FrostChip icon="alert">{pending} not confirmed</FrostChip>}
+            {holidays > 0 && <FrostChip icon="holiday">{plural(holidays, 'holiday')}</FrostChip>}
           </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-7 gap-1" role="grid" aria-label={monthName}>
-        {visible.map((d) => {
-          const inMonth = d.slice(5, 7) === String(cursor.month).padStart(2, '0');
-          const st = dayState(d, data, today);
-          const rec = data.days[d];
-          const hasAbsence = !!rec?.confirmed && !rec.holiday && rec.entries.some((e) => e.status === 'absent');
-          const hasSwap = !!rec?.entries.some((e) => e.actualSubjectId !== null);
-          return (
-            <button
-              key={d}
-              type="button"
-              onClick={() => navigate(d === today ? '/' : `/day/${d}`)}
-              aria-label={`${d}: ${st}`}
-              className={cx(
-                'relative flex aspect-square flex-col items-center justify-center rounded-xl text-[15px] font-medium tabular-nums transition-[filter] hover:brightness-110',
-                STATE_STYLE[st],
-                !inMonth && 'opacity-35',
-                d === today && 'ring-2 ring-accent ring-offset-2 ring-offset-bg',
-              )}
-            >
-              {Number(d.slice(8))}
-              <span className="absolute bottom-1.5 flex gap-0.5">
-                {hasAbsence && <span className="size-1.5 rounded-full bg-short" />}
-                {hasSwap && <span className="size-1.5 rounded-full bg-accent" />}
-              </span>
-            </button>
-          );
-        })}
+        </>
+      }
+    >
+      <div className="card p-3">
+        <div className="grid grid-cols-7 text-center text-xs font-medium text-muted" aria-hidden="true">
+          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+            <div key={i} className="py-2">
+              {d}
+            </div>
+          ))}
+        </div>
+        <div
+          key={`${cursor.year}-${cursor.month}`}
+          className="month-in grid grid-cols-7 gap-y-1"
+          style={{ ['--from' as string]: `${dir * 14}px` }}
+          role="grid"
+          aria-label={monthName}
+        >
+          {visible.map((d, i) => {
+            const st = states[i];
+            const inside = d.slice(5, 7) === mm;
+            const rec = data.days[d];
+            const hasAbsence = !!rec?.confirmed && !rec.holiday && rec.entries.some((e) => e.status === 'absent');
+            const hasSwap = !!rec?.entries.some((e) => e.actualSubjectId !== null);
+            return (
+              <div key={d} className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => navigate(d === today ? '/' : `/day/${d}`)}
+                  aria-label={`${formatDate(d, 'weekday')}: ${STATE_NAME[st]}${hasAbsence ? ', has an absence' : ''}${hasSwap ? ', has a swap' : ''}`}
+                  className={cx(
+                    'press relative flex aspect-square w-full max-w-12 flex-col items-center justify-center rounded-full text-[15px] font-medium tnum hover:brightness-[1.04]',
+                    STATE_STYLE[st],
+                    !inside && 'opacity-35',
+                    d === today && 'ring-2 ring-ink ring-offset-2 ring-offset-surface',
+                  )}
+                >
+                  {Number(d.slice(8))}
+                  <span className="absolute bottom-[18%] flex gap-0.5">
+                    {hasAbsence && <span className="size-1 rounded-full bg-short" />}
+                    {hasSwap && <span className="size-1 rounded-full bg-accent" />}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted">
+      <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2 px-1 text-sm text-muted">
         {LEGEND.map((l) => (
           <li key={l.state} className="flex items-center gap-2">
-            <span className={cx('size-4 rounded-md', STATE_STYLE[l.state])} />
+            <span className={cx('size-4 rounded-full', STATE_STYLE[l.state])} />
             {l.label}
           </li>
         ))}
@@ -101,7 +141,7 @@ export function CalendarScreen() {
           <span className="size-1.5 rounded-full bg-accent" /> Swap
         </li>
       </ul>
-      <p className="mt-4 text-sm text-muted">Tap any day to view or edit it. You can also mark future holidays in advance.</p>
-    </Page>
+      <p className="mt-4 px-1 text-sm text-muted">Tap any day to view or edit it. You can mark future holidays in advance too.</p>
+    </Screen>
   );
 }

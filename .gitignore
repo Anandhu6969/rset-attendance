@@ -9,7 +9,7 @@ dev-dist
 *.log
 
 # Local tool caches
-.impeccable/hook.cache.json
+.impeccable/
 .claude/
 
 # Editor settings

@@ -32,12 +32,12 @@ const today = q.get('today') ?? todayStr();
 const bundle = parseTimetableBundle(seed);
 // ?dates=none → no dates at all; ?dates=start → only the start date is set.
 const datesMode = q.get('dates');
-const fullSemester = { startDate: addDays(today, -40), internal1Date: addDays(today, 3), internal2Date: addDays(today, 45), semEndDate: addDays(today, 90) };
+const fullSemester = { startDate: addDays(today, -40), internal1Date: addDays(today, 3), internal2StartDate: null, internal2Date: addDays(today, 45), semEndDate: addDays(today, 90) };
 const semester =
   datesMode === 'none'
-    ? { startDate: null, internal1Date: null, internal2Date: null, semEndDate: null }
+    ? { startDate: null, internal1Date: null, internal2StartDate: null, internal2Date: null, semEndDate: null }
     : datesMode === 'start'
-      ? { startDate: fullSemester.startDate, internal1Date: null, internal2Date: null, semEndDate: null }
+      ? { startDate: fullSemester.startDate, internal1Date: null, internal2StartDate: null, internal2Date: null, semEndDate: null }
       : fullSemester;
 const timetables = [{ id: 'v1', name: 'S8 CS A timetable', effectiveFrom: fullSemester.startDate, slots: bundle.timetables[0].slots }];
 const days: DayRecord[] = [];

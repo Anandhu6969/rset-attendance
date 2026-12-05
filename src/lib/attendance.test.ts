@@ -21,6 +21,8 @@ import {
   projectionStart,
   relevantSubjects,
   remainingPeriods,
+  overallTrend,
+  overallTally,
   resolveRef,
   slotsFor,
   tally,
@@ -781,5 +783,21 @@ describe('first-setup placeholders', () => {
   it('nothing to create when the start is today or unknown', () => {
     expect(pendingPlaceholders(makeData({ semester: { ...EMPTY_SEMESTER, startDate: '2026-01-12' } }), '2026-01-12')).toEqual([]);
     expect(pendingPlaceholders(makeData({ semester: { ...EMPTY_SEMESTER } }), '2026-01-12')).toEqual([]);
+  });
+});
+
+describe('overall trend', () => {
+  it('adds every tracked subject together and samples weekly up to today', () => {
+    const data = confirmRange(makeData(), '2026-01-05', '2026-01-14');
+    const pts = overallTrend(data, 'int1', '2026-01-14');
+    expect(pts.map((p) => p.date)).toEqual(['2026-01-05', '2026-01-12', '2026-01-14']);
+    const end = overallTally(data, 'int1', '2026-01-14');
+    expect(pts[2]).toMatchObject(end);
+    expect(pts[2].pct).toBeCloseTo((end.attended / end.held) * 100);
+    expect(pts[0].held).toBeLessThan(pts[2].held);
+  });
+
+  it('is empty when the window has no range yet', () => {
+    expect(overallTrend({ ...makeData(), semester: { ...makeData().semester, internal1Date: null } }, 'int2', '2026-01-20')).toEqual([]);
   });
 });

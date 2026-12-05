@@ -7,27 +7,43 @@ import { useStore } from '../data/store';
 
 const TABS: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/', label: 'Today', icon: 'today' },
-  { to: '/dashboard', label: 'Dashboard', icon: 'chart' },
+  { to: '/dashboard', label: 'Dashboard', icon: 'bubbles' },
   { to: '/calendar', label: 'Calendar', icon: 'calendar' },
-  { to: '/timetable', label: 'Timetable', icon: 'grid' },
-  { to: '/settings', label: 'Settings', icon: 'sliders' },
+  { to: '/timetable', label: 'Timetable', icon: 'timetable' },
+  { to: '/settings', label: 'Settings', icon: 'dial' },
 ];
 
+/** Floating pill tab bar; the active tab opens into a black capsule with its name. */
 export function BottomNav() {
   return (
-    <nav aria-label="Main" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 backdrop-blur-md">
-      <ul className="mx-auto flex h-16 max-w-xl">
+    <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <ul className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-line/70 bg-[var(--nav)] p-1.5 shadow-[var(--shadow-float)] backdrop-blur-xl">
         {TABS.map((t) => (
-          <li key={t.to} className="flex-1">
+          <li key={t.to}>
             <NavLink
               to={t.to}
               end={t.to === '/'}
+              aria-label={t.label}
               className={({ isActive }) =>
-                cx('flex h-full flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors', isActive ? 'text-accent' : 'text-muted hover:text-fg')
+                cx(
+                  'press flex h-12 items-center rounded-full transition-[background-color,color,padding] duration-[420ms] ease-[var(--ease-out-expo)]',
+                  isActive ? 'bg-ink pr-4 pl-3.5 text-on-ink' : 'px-3.5 text-muted hover:text-fg',
+                )
               }
             >
-              <Icon name={t.icon} size={22} />
-              {t.label}
+              {({ isActive }) => (
+                <>
+                  <Icon name={t.icon} size={22} />
+                  <span
+                    className={cx(
+                      'overflow-hidden text-sm font-semibold tracking-[-0.015em] whitespace-nowrap transition-[max-width,opacity,margin] duration-[420ms] ease-[var(--ease-out-expo)]',
+                      isActive ? 'ml-2 max-w-24 opacity-100' : 'ml-0 max-w-0 opacity-0',
+                    )}
+                  >
+                    {t.label}
+                  </span>
+                </>
+              )}
             </NavLink>
           </li>
         ))}
@@ -57,15 +73,12 @@ export function SyncIndicator() {
   const { hasPendingWrites } = useStore();
   if (online && !hasPendingWrites) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.5rem)] z-50 flex justify-center">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.6rem)] z-50 flex justify-center">
       <span
         role="status"
-        className={cx(
-          'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium shadow-[0_2px_8px_oklch(0_0_0/0.15)]',
-          online ? 'border-line bg-surface text-muted' : 'border-warn/40 bg-warn-soft text-warn',
-        )}
+        className="pop inline-flex items-center gap-1.5 rounded-full bg-[oklch(0.16_0.01_30/0.82)] px-3.5 py-1.5 text-xs font-medium text-white shadow-[var(--shadow-float)] backdrop-blur-md"
       >
-        <Icon name={online ? 'sync' : 'cloudOff'} size={14} />
+        <Icon name={online ? 'sync' : 'cloudOff'} size={14} className={online ? 'animate-spin [animation-duration:2.4s]' : ''} />
         {online ? 'Syncing…' : 'Offline – will sync'}
       </span>
     </div>
@@ -78,20 +91,22 @@ export function Toasts() {
     () =>
       subscribeToasts((t) => {
         setToasts((xs) => [...xs.slice(-2), t]);
-        setTimeout(() => setToasts((xs) => xs.filter((x) => x.id !== t.id)), t.kind === 'error' ? 6000 : 2200);
+        setTimeout(() => setToasts((xs) => xs.filter((x) => x.id !== t.id)), t.kind === 'error' ? 6000 : 2400);
       }),
     [],
   );
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(10.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(11.5rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4">
       {toasts.map((t) => (
         <div
           key={t.id}
           className={cx(
-            'max-w-md rounded-xl px-4 py-2.5 text-sm font-medium shadow-[0_4px_16px_oklch(0_0_0/0.25)]',
-            t.kind === 'error' ? 'bg-short text-white' : 'bg-fg text-bg',
+            'pop flex max-w-md items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium shadow-[var(--shadow-float)]',
+            t.kind === 'error' ? 'bg-short text-white' : 'bg-[oklch(0.16_0.008_30)] text-white',
           )}
         >
+          {t.kind === 'success' && <Icon name="check" size={16} strokeWidth={2} className="text-[oklch(0.8_0.14_150)]" />}
+          {t.kind === 'error' && <Icon name="alert" size={16} strokeWidth={2} />}
           {t.text}
         </div>
       ))}

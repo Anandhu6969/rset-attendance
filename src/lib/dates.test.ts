@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, diffDays, eachDay, isDateStr, todayStr, weekday } from './dates';
+import { addDays, diffDays, eachDay, formatDate, isDateStr, todayStr, weekday } from './dates';
 
 describe('dates', () => {
   it('adds days across month, year and leap boundaries', () => {
@@ -33,5 +33,13 @@ describe('dates', () => {
     expect(todayStr(new Date('2026-12-04T20:00:00Z'))).toBe('2026-12-05');
     // 18:00 UTC on 4 Dec = 23:30 IST on 4 Dec.
     expect(todayStr(new Date('2026-12-04T18:00:00Z'))).toBe('2026-12-04');
+  });
+});
+
+describe('formatDate', () => {
+  it('always shows dd/mm/yyyy', () => {
+    expect(formatDate('2026-12-05')).toBe('05/12/2026');
+    expect(formatDate('2026-12-05', 'weekday')).toBe('Sat, 05/12/2026');
+    expect(formatDate('2026-01-09', 'dm')).toBe('09/01');
   });
 });

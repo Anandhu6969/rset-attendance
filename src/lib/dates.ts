@@ -80,10 +80,20 @@ export function monthOf(date: DateStr): { year: number; month: number } {
   return { year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) };
 }
 
-/** Format a date for display. Uses UTC so the calendar date is never shifted. */
-export function formatDate(date: DateStr, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }): string {
-  return new Intl.DateTimeFormat('en-IN', { ...options, timeZone: 'UTC' }).format(new Date(toUtcMs(date)));
-}
-
 export const WEEKDAY_SHORT = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 export const WEEKDAY_LONG = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+export const MONTH_LONG = ['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+export const MONTH_SHORT = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/**
+ * Every date shown to the user is dd/mm/yyyy.
+ *  - 'date'    → 05/12/2026
+ *  - 'weekday' → Sat, 05/12/2026
+ *  - 'dm'      → 05/12 (only where the year is obvious, e.g. chart ticks)
+ */
+export function formatDate(date: DateStr, style: 'date' | 'weekday' | 'dm' = 'date'): string {
+  const [y, m, d] = date.split('-');
+  if (style === 'dm') return `${d}/${m}`;
+  const s = `${d}/${m}/${y}`;
+  return style === 'weekday' ? `${WEEKDAY_SHORT[weekday(date)]}, ${s}` : s;
+}

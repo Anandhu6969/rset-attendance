@@ -9,7 +9,7 @@ import { notify } from '../data/notify';
 import { downloadJson, pickJsonFile } from '../data/files';
 import seed from '../../seed/s8-csa.json';
 import { Icon } from '../components/icons';
-import { Button, Empty, Field, IconButton, Page, Pill, Sheet, Stepper, SubjectDot, inputClass, plural } from '../components/ui';
+import { Button, CtaButton, DateField, Empty, Field, FrostChip, HeroBar, HeroTitle, IconButton, Pill, Screen, Sheet, Stepper, SubjectDot, inputClass, plural } from '../components/ui';
 import { groupLabel } from './labels';
 
 // ───────────────────────────── Versions list ─────────────────────────────
@@ -39,47 +39,59 @@ export function TimetableListScreen() {
   };
 
   return (
-    <Page title="Timetable">
-      <p className="text-sm text-muted">
-        Each date uses the latest version that started on or before it. Changing the timetable never rewrites days you’ve already logged.
-      </p>
-
-      <div className="mt-5 space-y-2.5">
+    <Screen
+      hero={
+        <>
+          <HeroBar title={active ? `In use: ${active.name || 'Timetable'}` : 'No timetable in use'} />
+          <HeroTitle sub="Each date uses the latest version that started on or before it. Changing the timetable never rewrites days you’ve already logged.">
+            Timetable
+          </HeroTitle>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <FrostChip icon="timetable">{plural(versions.length, 'version')}</FrostChip>
+            <FrostChip>{plural(data.subjects.length, 'subject')}</FrostChip>
+          </div>
+        </>
+      }
+    >
+      <div className="space-y-2.5">
         {versions.length === 0 && <Empty title="No timetable yet">Create one, load the S8 CS A timetable, or import a friend’s file.</Empty>}
         {versions.map((v) => (
           <Link
             key={v.id}
             to={`/timetable/${v.id}`}
-            className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 hover:border-muted/50"
+            className="press card flex min-h-18 items-center gap-3 px-4 py-3.5"
           >
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
-                <span className="truncate font-medium">{v.name || 'Timetable'}</span>
+                <span className="truncate text-[16px] font-semibold tracking-[-0.02em]">{v.name || 'Timetable'}</span>
                 {active?.id === v.id && <Pill tone="bg-accent-soft text-accent">In use today</Pill>}
                 {v.effectiveFrom > today && <Pill tone="bg-raised text-muted">Upcoming</Pill>}
               </span>
-              <span className="mt-0.5 block text-sm text-muted">
-                From {formatDate(v.effectiveFrom, { day: 'numeric', month: 'short', year: 'numeric' })}
+              <span className="mt-0.5 block text-[13px] text-muted tnum">
+                From {formatDate(v.effectiveFrom)}
                 {v.id === earliestId && versions.length > 1 && ' (and any earlier date)'} · {plural(v.slots.length, 'slot')}
               </span>
             </span>
-            <Icon name="right" size={18} className="text-muted" />
+            <span className="flex size-10 items-center justify-center rounded-full bg-raised">
+              <Icon name="arrowRight" size={18} />
+            </span>
           </Link>
         ))}
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-2">
-        <Button icon="plus" onClick={() => setNewOpen({ copyFrom: null })}>
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <Button icon="plus" variant="surface" onClick={() => setNewOpen({ copyFrom: null })}>
           New version
         </Button>
-        <Button icon="copy" disabled={!active} onClick={() => setNewOpen({ copyFrom: active })}>
+        <Button icon="copy" variant="surface" disabled={!active} onClick={() => setNewOpen({ copyFrom: active })}>
           Duplicate current
         </Button>
-        <Button icon="upload" onClick={async () => { const t = await pickJsonFile(); if (t) runImport(t); }}>
+        <Button icon="upload" variant="surface" onClick={async () => { const t = await pickJsonFile(); if (t) runImport(t); }}>
           Import JSON
         </Button>
         <Button
           icon="download"
+          variant="surface"
           disabled={versions.length === 0}
           onClick={() => downloadJson('timetable.json', makeTimetableBundle(data.subjects, data.timetables, data.electiveChoices, undefined, data.semester))}
         >
@@ -90,7 +102,7 @@ export function TimetableListScreen() {
         Load S8 CS A timetable
       </Button>
 
-      <p className="mt-6 text-sm text-muted">
+      <p className="mt-6 px-1 text-sm text-muted">
         Subjects and electives are managed in{' '}
         <Link to="/settings#subjects" className="text-accent underline underline-offset-4">
           Settings
@@ -111,7 +123,7 @@ export function TimetableListScreen() {
           navigate(`/timetable/${v.id}`);
         }}
       />
-    </Page>
+    </Screen>
   );
 }
 
@@ -139,14 +151,18 @@ function NewVersionSheet({
       onClose={onClose}
       title={copyFrom ? 'Duplicate timetable' : 'New timetable version'}
       footer={
-        <Button variant="primary" size="lg" className="w-full" disabled={!isDateStr(date) || taken} onClick={() => onCreate(date, name.trim() || (copyFrom ? `${copyFrom.name || 'Timetable'} (edited)` : 'Timetable'))}>
-          Create
-        </Button>
+        <CtaButton
+          label="Create"
+          icon="plus"
+          tone={!isDateStr(date) || taken ? 'quiet' : 'ink'}
+          disabled={!isDateStr(date) || taken}
+          onClick={() => onCreate(date, name.trim() || (copyFrom ? `${copyFrom.name || 'Timetable'} (edited)` : 'Timetable'))}
+        />
       }
     >
       <div className="space-y-4">
         <Field label="Effective from" hint={taken ? 'Another version already starts on this date.' : 'Dates from this day on use this version.'}>
-          <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateField label="Effective from" value={date} onChange={(d) => setDate(d ?? '')} />
         </Field>
         <Field label="Name (optional)">
           <input className={inputClass} value={name} placeholder="e.g. After mid-sem change" onChange={(e) => setName(e.target.value)} />
@@ -183,36 +199,49 @@ export function TimetableEditorScreen() {
   };
 
   return (
-    <Page
-      title={v.name || 'Timetable'}
-      back="/timetable"
-      actions={
+    <Screen
+      hero={
         <>
-          <IconButton icon="download" label="Export this version" onClick={() => downloadJson('timetable.json', makeTimetableBundle(data.subjects, [v], data.electiveChoices, v.name, data.semester))} />
-          <IconButton
-            icon="trash"
-            label="Delete this version"
-            onClick={() => {
-              if (!confirm('Delete this timetable version? Days already logged keep their periods.')) return;
-              deleteTimetable(uid, v.id);
-              navigate('/timetable');
-            }}
+          <HeroBar
+            back="/timetable"
+            title={<span className="tnum">From {formatDate(v.effectiveFrom)}</span>}
+            actions={
+              <>
+                <IconButton
+                  tone="frost"
+                  icon="download"
+                  label="Export this version"
+                  onClick={() => downloadJson('timetable.json', makeTimetableBundle(data.subjects, [v], data.electiveChoices, v.name, data.semester))} />
+                <IconButton
+                  tone="frost"
+                  icon="trash"
+                  label="Delete this version"
+                  onClick={() => {
+                    if (!confirm('Delete this timetable version? Days already logged keep their periods.')) return;
+                    deleteTimetable(uid, v.id);
+                    navigate('/timetable');
+                  }}
+                />
+              </>
+            }
           />
+          <HeroTitle>{v.name || 'Timetable'}</HeroTitle>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <FrostChip icon="timetable">{plural(v.slots.length, 'slot')}</FrostChip>
+          </div>
         </>
       }
     >
-      <div className="grid grid-cols-2 gap-3">
+      <div className="card grid grid-cols-2 gap-3 p-4">
         <Field label="Name">
           <input className={inputClass} defaultValue={v.name ?? ''} onBlur={(e) => e.target.value !== (v.name ?? '') && update({ name: e.target.value })} />
         </Field>
-        <Field label="Effective from" hint={undefined}>
-          <input
-            type="date"
-            className={inputClass}
-            defaultValue={v.effectiveFrom}
-            onChange={(e) => {
-              const d = e.target.value;
-              if (!isDateStr(d)) return;
+        <Field label="Effective from">
+          <DateField
+            label="Effective from"
+            value={v.effectiveFrom}
+            onChange={(d) => {
+              if (!d || !isDateStr(d)) return;
               if (dateTaken(d)) return notify('Another version already starts on that date.', 'error');
               update({ effectiveFrom: d });
             }}
@@ -220,25 +249,25 @@ export function TimetableEditorScreen() {
         </Field>
       </div>
 
-      <div className="-mx-4 mt-5 overflow-x-auto px-4 pb-2">
-        <table className="w-max border-separate border-spacing-1.5">
+      <div className="card mt-3 overflow-x-auto p-2">
+        <table className="w-max border-separate border-spacing-1">
           <thead>
             <tr>
               <th className="w-12" />
               {periods.map((p) => (
-                <th key={p} className="min-w-[5.5rem] text-left text-xs font-medium text-muted">
+                <th key={p} className="min-w-[5.5rem] px-1 pt-1 text-left text-xs font-medium text-muted">
                   P{p}
                 </th>
               ))}
               <th>
-                <IconButton icon="plus" label="Add a period column" onClick={() => setExtraPeriods([...extraPeriods, Math.max(...periods) + 1])} className="size-9" />
+                <IconButton icon="plus" tone="raised" label="Add a period column" onClick={() => setExtraPeriods([...extraPeriods, Math.max(...periods) + 1])} className="size-9" />
               </th>
             </tr>
           </thead>
           <tbody>
             {days.map((day) => (
               <tr key={day}>
-                <th scope="row" className="text-left text-sm font-medium text-muted">
+                <th scope="row" className="pr-1 pl-2 text-left text-sm font-medium text-muted">
                   {WEEKDAY_SHORT[day]}
                 </th>
                 {periods.map((p) => {
@@ -251,7 +280,7 @@ export function TimetableEditorScreen() {
                           type="button"
                           aria-label={`Add ${WEEKDAY_LONG[day]} period ${p}`}
                           onClick={() => setEditing({ index: null, slot: { day, period: p, ...guessTimes(day, p), subjectRef: null, weight: 1 } })}
-                          className="flex h-16 w-full items-center justify-center rounded-xl border border-dashed border-line text-muted/70 hover:border-muted/60 hover:text-fg"
+                          className="press flex h-16 w-full items-center justify-center rounded-2xl border border-dashed border-muted/30 text-muted/70 hover:border-muted/60 hover:text-fg"
                         >
                           <Icon name="plus" size={16} />
                         </button>
@@ -266,13 +295,14 @@ export function TimetableEditorScreen() {
                       <button
                         type="button"
                         onClick={() => setEditing({ index, slot })}
-                        className="flex h-16 w-full flex-col justify-center rounded-xl border border-line bg-surface px-2 text-left hover:border-muted/50"
+                        className="press flex h-16 w-full flex-col justify-center rounded-2xl px-2.5 text-left hover:brightness-[0.98]"
+                        style={{ background: color ? `color-mix(in oklch, ${color} 14%, var(--surface))` : 'var(--raised)' }}
                       >
                         <span className="flex items-center gap-1.5 text-[13px] font-medium">
                           {color && <SubjectDot color={color} className="size-2" />}
                           <span className="truncate">{subj ? subj.short || subj.name : isGroup ? groupLabel(slot.subjectRef!) : '—'}</span>
                         </span>
-                        <span className="mt-0.5 text-[11px] text-muted tabular-nums">
+                        <span className="mt-0.5 text-[11px] text-muted tnum">
                           {slot.start || '--:--'}
                           {slot.weight !== 1 && ` · ×${slot.weight}`}
                         </span>
@@ -286,7 +316,7 @@ export function TimetableEditorScreen() {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-sm text-muted">Tap a slot to edit it, or an empty cell to add one. Elective placeholders show the group name.</p>
+      <p className="mt-3 px-1 text-sm text-muted">Tap a slot to edit it, or an empty cell to add one. Elective placeholders show the group name.</p>
 
       {editing && (
         <SlotSheet
@@ -306,7 +336,7 @@ export function TimetableEditorScreen() {
           }}
         />
       )}
-    </Page>
+    </Screen>
   );
 }
 
@@ -363,13 +393,11 @@ function SlotSheet({
       footer={
         <div className="flex gap-2">
           {!isNew && (
-            <Button variant="danger" icon="trash" onClick={onDelete}>
+            <Button variant="danger" size="lg" icon="trash" onClick={onDelete}>
               Delete
             </Button>
           )}
-          <Button variant="primary" className="flex-1" size="lg" onClick={() => onSave(s)}>
-            Save slot
-          </Button>
+          <CtaButton className="flex-1" label="Save slot" icon="check" onClick={() => onSave(s)} />
         </div>
       }
     >

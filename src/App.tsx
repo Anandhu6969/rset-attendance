@@ -72,8 +72,8 @@ function DayRoute() {
 
 function Splash() {
   return (
-    <div className="flex min-h-dvh items-center justify-center" aria-busy="true" aria-label="Loading">
-      <img src="/favicon.svg" alt="" className="size-12 animate-pulse rounded-2xl" />
+    <div className="hero flex min-h-dvh items-center justify-center" aria-busy="true" aria-label="Loading">
+      <span className="size-9 animate-spin rounded-full border-2 border-white/30 border-t-white [animation-duration:900ms]" />
     </div>
   );
 }
@@ -81,7 +81,7 @@ function Splash() {
 function SetupNeeded() {
   return (
     <main className="mx-auto max-w-md px-6 py-16">
-      <h1 className="text-2xl font-semibold">Firebase isn’t configured</h1>
+      <h1 className="text-3xl font-light tracking-[-0.04em]">Firebase isn’t configured</h1>
       <p className="mt-3 text-muted">
         Copy <code className="rounded bg-raised px-1.5 py-0.5 text-fg">.env.example</code> to <code className="rounded bg-raised px-1.5 py-0.5 text-fg">.env</code>, fill in your Firebase web
         app config, and restart <code className="rounded bg-raised px-1.5 py-0.5 text-fg">npm run dev</code>. See the README for the full setup.

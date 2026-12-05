@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom';
 import { defaultEntries, pendingDays, type DayRecord } from '../lib/attendance';
-import { formatDate } from '../lib/dates';
+import { formatDate, weekday, WEEKDAY_LONG } from '../lib/dates';
 import { useData } from '../data/store';
 import { saveDay, saveDays } from '../data/repo';
 import { notify } from '../data/notify';
 import { Icon } from '../components/icons';
-import { Button, Empty, IconButton, Page, plural } from '../components/ui';
+import { CtaButton, Empty, HeroBar, HeroTitle, IconButton, Screen, plural } from '../components/ui';
 
 export function PendingScreen() {
   const { uid, data, today } = useData();
@@ -20,45 +20,47 @@ export function PendingScreen() {
   };
 
   return (
-    <Page title="Unconfirmed days" back="/">
-      <p className="text-sm text-muted">
-        These past working days haven’t been confirmed, so they aren’t counted anywhere yet. Open a day to mark absences, cancellations or swaps.
-      </p>
-
+    <Screen
+      hero={
+        <>
+          <HeroBar back="/" title="Unconfirmed days" />
+          <HeroTitle sub="These past working days aren’t counted anywhere yet. Open a day to mark absences, cancellations or swaps.">
+            {pending.length === 0 ? 'All caught up' : plural(pending.length, 'day')}
+          </HeroTitle>
+        </>
+      }
+    >
       {pending.length === 0 ? (
-        <div className="mt-6">
-          <Empty title="All caught up">Every past working day has been confirmed.</Empty>
-        </div>
+        <Empty title="Nothing to confirm">Every past working day has been confirmed.</Empty>
       ) : (
         <>
-          <Button
-            variant="primary"
-            size="lg"
+          <CtaButton
+            label={`Confirm all ${pending.length} as per timetable`}
             icon="check"
-            className="mt-5 w-full"
             onClick={() => {
               if (!confirm(`Confirm ${plural(pending.length, 'day')} as per timetable (present in every period)?`)) return;
               saveDays(uid, pending.map(asConfirmed));
               notify(`${plural(pending.length, 'day')} confirmed`, 'success');
             }}
-          >
-            Confirm all {pending.length} as per timetable
-          </Button>
+          />
 
-          <ul className="mt-5 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+          <ul className="mt-5 space-y-2.5">
             {pending.map((d) => {
               const n = asConfirmed(d).entries.reduce((s, e) => s + e.weight, 0);
               return (
-                <li key={d} className="flex items-center gap-1 pl-4 pr-2">
-                  <Link to={`/day/${d}`} className="flex min-h-14 flex-1 items-center gap-3 py-2">
+                <li key={d} className="card flex items-center gap-1.5 py-2 pr-2 pl-4">
+                  <Link to={`/day/${d}`} className="flex min-h-14 flex-1 items-center gap-3">
                     <span className="flex-1">
-                      <span className="block font-medium">{formatDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                      <span className="block text-sm text-muted">{plural(n, 'period')}</span>
+                      <span className="block text-[16px] font-semibold tracking-[-0.02em]">{WEEKDAY_LONG[weekday(d)]}</span>
+                      <span className="block text-[13px] text-muted tnum">
+                        {formatDate(d)} · {plural(n, 'period')}
+                      </span>
                     </span>
-                    <Icon name="right" size={18} className="text-muted" />
+                    <Icon name="arrowRight" size={18} className="text-muted" />
                   </Link>
                   <IconButton
-                    icon="sun"
+                    icon="holiday"
+                    tone="raised"
                     label={`Mark ${formatDate(d)} as holiday`}
                     onClick={() => {
                       saveDay(uid, { ...asConfirmed(d), holiday: true });
@@ -68,7 +70,7 @@ export function PendingScreen() {
                   <IconButton
                     icon="check"
                     label={`Confirm ${formatDate(d)} as per timetable`}
-                    className="text-safe"
+                    tone="ink"
                     onClick={() => {
                       saveDay(uid, asConfirmed(d));
                       notify(`${formatDate(d)} confirmed`, 'success');
@@ -80,6 +82,6 @@ export function PendingScreen() {
           </ul>
         </>
       )}
-    </Page>
+    </Screen>
   );
 }

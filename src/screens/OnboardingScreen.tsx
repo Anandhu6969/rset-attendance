@@ -17,7 +17,7 @@ import { notify } from '../data/notify';
 import { pickJsonFile } from '../data/files';
 import seed from '../../seed/s8-csa.json';
 import { Icon } from '../components/icons';
-import { Button, cx, plural } from '../components/ui';
+import { Button, CtaButton, HeroTitle, IconButton, cx, plural } from '../components/ui';
 import { SemesterFields, semesterError } from './SettingsScreen';
 import { groupLabel } from './labels';
 
@@ -96,121 +96,138 @@ export function OnboardingScreen() {
 
   const steps: Step[] = ['dates', 'timetable', 'electives'];
   const idx = steps.indexOf(step);
+  const copy: Record<Step, { title: string; sub: string }> = {
+    dates: {
+      title: 'Your semester',
+      sub: 'Fill in what you know and leave the rest empty. Exam dates can be added in Settings any time; everything is recalculated from your logged days.',
+    },
+    timetable: { title: 'Timetable', sub: 'It pre-fills each day. You’ll only change what actually happened.' },
+    electives: { title: 'Your electives', sub: 'Elective slots in the timetable count for the option you pick.' },
+  };
 
   return (
-    <div className="pt-safe mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 pb-8">
-      <div className="mt-6 flex gap-1.5" aria-label={`Step ${idx + 1} of 3`}>
-        {steps.map((s, i) => (
-          <span key={s} className={cx('h-1 flex-1 rounded-full', i <= idx ? 'bg-accent' : 'bg-line')} />
-        ))}
-      </div>
+    <div className="flex min-h-dvh flex-col">
+      <header className="hero pt-safe rounded-b-[2rem] pb-8">
+        <div className="mx-auto w-full max-w-xl px-5">
+          <div className="flex items-center gap-3 pt-5">
+            <div className="flex flex-1 gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={idx + 1} aria-label={`Step ${idx + 1} of 3`}>
+              {steps.map((s, i) => (
+                <span key={s} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+                  <span className={cx('block h-full rounded-full bg-white transition-[width] duration-500 ease-[var(--ease-out-expo)]', i <= idx ? 'w-full' : 'w-0')} />
+                </span>
+              ))}
+            </div>
+            <span className="text-sm text-white/80 tnum">{idx + 1} / 3</span>
+          </div>
+          <div key={step} className="enter">
+            <HeroTitle sub={copy[step].sub}>{copy[step].title}</HeroTitle>
+          </div>
+        </div>
+      </header>
 
-      {step === 'dates' && (
-        <>
-          <h1 className="mt-8 text-2xl font-semibold tracking-tight">Your semester</h1>
-          <p className="mt-2 text-muted">
-            Fill in what you know and leave the rest empty. Exam dates can be added in Settings any time; everything is recalculated from your logged days.
-          </p>
-          <div className="mt-6">
-            <SemesterFields value={semester} onChange={setSemester} />
-          </div>
-          {err && <p className="mt-3 text-sm text-short">{err}</p>}
-          <div className="mt-auto pt-8">
-            <Button variant="primary" size="lg" className="w-full" disabled={!!err} onClick={() => setStep('timetable')}>
-              {noExamDates ? 'Skip exam dates for now' : 'Continue'}
-            </Button>
-            <Button variant="ghost" className="mt-2 w-full" icon="upload" onClick={restore}>
-              Restore from a backup file
-            </Button>
-          </div>
-        </>
-      )}
+      <main key={step} className="enter mx-auto flex w-full max-w-xl flex-1 flex-col px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        {step === 'dates' && (
+          <>
+            <div className="card p-4">
+              <SemesterFields value={semester} onChange={setSemester} />
+            </div>
+            {err && <p className="mt-3 px-1 text-sm text-short">{err}</p>}
+            <div className="mt-auto space-y-2 pt-8">
+              <CtaButton label={noExamDates ? 'Skip exam dates for now' : 'Continue'} tone={err ? 'quiet' : 'ink'} disabled={!!err} onClick={() => setStep('timetable')} />
+              <Button variant="ghost" className="w-full" icon="upload" onClick={restore}>
+                Restore from a backup file
+              </Button>
+            </div>
+          </>
+        )}
 
-      {step === 'timetable' && (
-        <>
-          <h1 className="mt-8 text-2xl font-semibold tracking-tight">Timetable</h1>
-          <p className="mt-2 text-muted">It pre-fills each day. You’ll only change what actually happened.</p>
-          <div className="mt-6 space-y-2.5">
-            <Choice
-              selected={source === 'seed'}
-              title="Use S8 CS A timetable"
-              detail="Rajagiri School of Engineering and Technology · 9 subjects, 3 elective groups"
-              onClick={() => choose(SEED, 'seed')}
-            />
-            <Choice
-              selected={source === 'file'}
-              title={source === 'file' && bundle ? `Imported: ${bundle.name ?? 'timetable.json'}` : 'Import a JSON file'}
-              detail={source === 'file' && bundle ? `${plural(bundle.subjects.length, 'subject')}, ${plural(bundle.timetables.length, 'version')}` : 'A timetable a classmate exported for you'}
-              onClick={async () => {
-                const text = await pickJsonFile();
-                if (!text) return;
-                try {
-                  choose(parseTimetableBundle(text), 'file');
-                } catch (e) {
-                  notify(e instanceof ImportError ? e.message : (e as Error).message, 'error');
-                }
-              }}
-            />
-            <Choice selected={source === 'empty'} title="Start empty" detail="Add subjects and build the timetable yourself" onClick={() => choose(null, 'empty')} />
-          </div>
-          {semester.startDate && semester.startDate < store.today && source !== null && source !== 'empty' && (
-            <p className="mt-4 text-sm text-muted">
-              Days since {formatDate(semester.startDate)} will be added as unconfirmed, ready for you to review.
-            </p>
-          )}
-          <div className="mt-auto flex gap-2 pt-8">
-            <Button size="lg" onClick={() => setStep('dates')}>Back</Button>
-            <Button
-              variant="primary"
-              size="lg"
-              className="flex-1"
-              disabled={source === null}
-              onClick={() => (groups.length > 0 ? setStep('electives') : finish())}
-            >
-              {groups.length > 0 ? 'Continue' : 'Finish'}
-            </Button>
-          </div>
-        </>
-      )}
+        {step === 'timetable' && (
+          <>
+            <div className="space-y-2.5">
+              <Choice
+                selected={source === 'seed'}
+                title="Use S8 CS A timetable"
+                detail="Rajagiri School of Engineering and Technology · 9 subjects, 3 elective groups"
+                onClick={() => choose(SEED, 'seed')}
+              />
+              <Choice
+                selected={source === 'file'}
+                title={source === 'file' && bundle ? `Imported: ${bundle.name ?? 'timetable.json'}` : 'Import a JSON file'}
+                detail={source === 'file' && bundle ? `${plural(bundle.subjects.length, 'subject')}, ${plural(bundle.timetables.length, 'version')}` : 'A timetable a classmate exported for you'}
+                onClick={async () => {
+                  const text = await pickJsonFile();
+                  if (!text) return;
+                  try {
+                    choose(parseTimetableBundle(text), 'file');
+                  } catch (e) {
+                    notify(e instanceof ImportError ? e.message : (e as Error).message, 'error');
+                  }
+                }}
+              />
+              <Choice selected={source === 'empty'} title="Start empty" detail="Add subjects and build the timetable yourself" onClick={() => choose(null, 'empty')} />
+            </div>
+            {semester.startDate && semester.startDate < store.today && source !== null && source !== 'empty' && (
+              <p className="mt-4 px-1 text-sm text-muted tnum">Days since {formatDate(semester.startDate)} will be added as unconfirmed, ready for you to review.</p>
+            )}
+            <div className="mt-auto flex items-center gap-2 pt-8">
+              <IconButton icon="arrowLeft" label="Back" tone="raised" className="size-14" onClick={() => setStep('dates')} />
+              <CtaButton
+                className="flex-1"
+                label={groups.length > 0 ? 'Continue' : 'Finish'}
+                icon={groups.length > 0 ? 'arrowRight' : 'check'}
+                tone={source === null ? 'quiet' : 'ink'}
+                disabled={source === null}
+                onClick={() => (groups.length > 0 ? setStep('electives') : finish())}
+              />
+            </div>
+          </>
+        )}
 
-      {step === 'electives' && bundle && (
-        <>
-          <h1 className="mt-8 text-2xl font-semibold tracking-tight">Your electives</h1>
-          <p className="mt-2 text-muted">Elective slots in the timetable count for the option you pick.</p>
-          <div className="mt-6 space-y-6">
-            {groups.map((g) => (
-              <fieldset key={g}>
-                <legend className="mb-2 text-sm font-medium text-muted">{groupLabel(g)}</legend>
-                <div className="space-y-2">
-                  {bundle.subjects
-                    .filter((s) => s.group === g)
-                    .map((s) => (
-                      <label
-                        key={s.id}
-                        className={cx(
-                          'flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-4 py-2',
-                          choices[g] === s.id ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface',
-                        )}
-                      >
-                        <input type="radio" name={g} className="size-4" checked={choices[g] === s.id} onChange={() => setChoices({ ...choices, [g]: s.id })} />
-                        <span className="flex-1">
-                          <span className="block font-medium">{s.name}</span>
-                          <span className="block text-xs text-muted">{s.code}</span>
-                        </span>
-                      </label>
-                    ))}
-                </div>
-              </fieldset>
-            ))}
-          </div>
-          <div className="mt-auto flex gap-2 pt-8">
-            <Button size="lg" onClick={() => setStep('timetable')}>Back</Button>
-            <Button variant="primary" size="lg" className="flex-1" disabled={groups.some((g) => !choices[g])} onClick={finish}>
-              Finish
-            </Button>
-          </div>
-        </>
-      )}
+        {step === 'electives' && bundle && (
+          <>
+            <div className="space-y-6">
+              {groups.map((g) => (
+                <fieldset key={g}>
+                  <legend className="mb-2 px-1 text-[13px] font-medium text-muted">{groupLabel(g)}</legend>
+                  <div className="space-y-2">
+                    {bundle.subjects
+                      .filter((s) => s.group === g)
+                      .map((s) => {
+                        const on = choices[g] === s.id;
+                        return (
+                          <label
+                            key={s.id}
+                            className={cx('press card flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3', on && 'ring-2 ring-ink')}
+                          >
+                            <input type="radio" name={g} className="sr-only" checked={on} onChange={() => setChoices({ ...choices, [g]: s.id })} />
+                            <span className="flex-1">
+                              <span className="block text-[15px] font-semibold tracking-[-0.015em]">{s.name}</span>
+                              <span className="block text-[13px] text-muted">{s.code}</span>
+                            </span>
+                            <span className={cx('flex size-7 items-center justify-center rounded-full transition-colors', on ? 'bg-ink text-on-ink' : 'bg-raised text-transparent')}>
+                              <Icon name="check" size={16} strokeWidth={2} />
+                            </span>
+                          </label>
+                        );
+                      })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+            <div className="mt-auto flex items-center gap-2 pt-8">
+              <IconButton icon="arrowLeft" label="Back" tone="raised" className="size-14" onClick={() => setStep('timetable')} />
+              <CtaButton
+                className="flex-1"
+                label="Finish"
+                icon="check"
+                tone={groups.some((g) => !choices[g]) ? 'quiet' : 'ink'}
+                disabled={groups.some((g) => !choices[g])}
+                onClick={finish}
+              />
+            </div>
+          </>
+        )}
+      </main>
     </div>
   );
 }
@@ -221,16 +238,15 @@ function Choice({ selected, title, detail, onClick }: { selected: boolean; title
       type="button"
       onClick={onClick}
       aria-pressed={selected}
-      className={cx(
-        'flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors',
-        selected ? 'border-accent bg-accent-soft/60' : 'border-line bg-surface hover:border-muted/50',
-      )}
+      className={cx('press card flex min-h-18 w-full items-center gap-3 px-4 py-3.5 text-left', selected && 'ring-2 ring-ink')}
     >
       <span className="flex-1">
-        <span className="block font-medium">{title}</span>
-        <span className="block text-sm text-muted">{detail}</span>
+        <span className="block text-[16px] font-semibold tracking-[-0.02em]">{title}</span>
+        <span className="mt-0.5 block text-[13px] text-muted">{detail}</span>
       </span>
-      {selected && <Icon name="check" className="text-accent" />}
+      <span className={cx('flex size-7 shrink-0 items-center justify-center rounded-full transition-colors', selected ? 'bg-ink text-on-ink' : 'bg-raised text-transparent')}>
+        <Icon name="check" size={16} strokeWidth={2} />
+      </span>
     </button>
   );
 }
