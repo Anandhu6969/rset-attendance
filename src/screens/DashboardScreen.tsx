@@ -35,7 +35,7 @@ import {
   Screen,
   Section,
   Segmented,
-  SubjectBadge,
+  SubjectBar,
   cx,
   formatPct,
   plural,
@@ -190,7 +190,7 @@ function SubjectRow({ report, win, rounding, open, onToggle }: { report: Subject
   return (
     <li id={`subject-${subject.id}`} className="card scroll-mt-24 overflow-hidden">
       <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-4 text-left">
-        <SubjectBadge subject={subject} size={42} />
+        <SubjectBar subject={subject} className="my-0.5" />
         <div className="min-w-0 flex-1">
           <div className="line-clamp-2 text-[16px] leading-tight font-semibold tracking-[-0.02em]">{subject.name}</div>
           <div className="mt-0.5 text-[13px] leading-snug text-muted">{w.closed ? closedVerdict(w) : advice(w)}</div>

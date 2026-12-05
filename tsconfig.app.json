@@ -18,5 +18,5 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["src", "seed"]
+  "include": ["src", "dev/sample-timetable.json"]
 }

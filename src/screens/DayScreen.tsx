@@ -33,7 +33,7 @@ import {
   Segmented,
   Sheet,
   Stepper,
-  SubjectBadge,
+  SubjectBar,
   SubjectDot,
   cx,
   inputClass,
@@ -104,6 +104,11 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
     });
 
   const go = (d: DateStr) => navigate(d === today ? '/' : `/day/${d}`);
+  // Stepping day by day stays inside the semester (a date outside it can still be opened from the calendar).
+  const start = semesterStart(data);
+  const end = data.semester.semEndDate;
+  const canGoBack = !start || date > start;
+  const canGoForward = !end || date < end;
 
   // ── Primary action ──
   let primary: { label: string; onClick?: () => void; icon: IconName } = { label: '', icon: 'check' };
@@ -143,8 +148,20 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
             title={<span className="tnum">{formatDate(date)}</span>}
             actions={
               <>
-                <IconButton tone="frost" icon="arrowLeft" label="Previous day" onClick={() => go(addDays(date, -1))} />
-                <IconButton tone="frost" icon="arrowRight" label="Next day" onClick={() => go(addDays(date, 1))} />
+                <IconButton
+                  tone="frost"
+                  icon="arrowLeft"
+                  label={canGoBack ? 'Previous day' : 'This is the first day of the semester'}
+                  disabled={!canGoBack}
+                  onClick={() => go(addDays(date, -1))}
+                />
+                <IconButton
+                  tone="frost"
+                  icon="arrowRight"
+                  label={canGoForward ? 'Next day' : 'This is the last day of the semester'}
+                  disabled={!canGoForward}
+                  onClick={() => go(addDays(date, 1))}
+                />
               </>
             }
           />
@@ -177,7 +194,7 @@ export function DayScreen({ date, isHome = false }: { date: DateStr; isHome?: bo
         </Link>
       )}
 
-      {!inSemester(date, data) && <Notice>{outsideText(date, semesterStart(data), data.semester.semEndDate)}</Notice>}
+      {!inSemester(date, data) && <Notice>{outsideText(date, start, end)}</Notice>}
       {paused && (
         <Notice tone="paused">
           <strong className="font-semibold">Attendance paused{paused.label ? `: ${paused.label}` : ''}.</strong> Nothing on this day counts.
@@ -371,9 +388,7 @@ function EntryRow({
   return (
     <li className={cx('card p-3.5 transition-shadow', swapped && 'ring-1 ring-accent/45')}>
       <div className="flex items-center gap-3">
-        <div className={cx('transition-opacity', cancelled && 'opacity-45')}>
-          <SubjectBadge subject={actualSubject} size={42} />
-        </div>
+        <SubjectBar subject={actualSubject} className={cx('my-0.5', cancelled && 'opacity-35')} />
         <div className={cx('min-w-0 flex-1 transition-opacity', cancelled && 'opacity-55')}>
           {unresolvedGroup ? (
             <div className="text-[15px]">

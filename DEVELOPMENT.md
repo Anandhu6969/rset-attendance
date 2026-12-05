@@ -108,7 +108,7 @@ It then opens full-screen like a normal app and works offline. A small "Offline 
 
 ### First setup
 
-Onboarding pre-fills the semester start as **Mon 30 Nov 2026** (from the S8 CS A seed). Finishing setup creates an unconfirmed day for every working day from the start up to yesterday, using the timetable, and opens **Unconfirmed days**. There you can confirm days one by one or all at once, mark holidays, or open a day to set absences, cancellations and swaps.
+Onboarding starts with every date empty, and offers two timetable sources: import a classmate's JSON file, or build your own (no preset timetables ship with the app). Finishing setup clears anything left over in the account from an earlier attempt, then creates an unconfirmed day for every working day from the start up to yesterday, using the timetable, and opens **Unconfirmed days**. There you can confirm days one by one or all at once, mark holidays, or open a day to set absences, cancellations and swaps.
 
 ### Daily check-in
 
@@ -119,7 +119,7 @@ Today's periods come from the active timetable, all pre-filled as **Present**. E
 - Versioned by **effective-from** date; each date uses the latest version that started on or before it (dates before every version use the earliest one). Logged days store their own periods, so changing the timetable never rewrites past attendance.
 - Grid editor (days × periods): start/end time, subject or elective placeholder, and **counts as N periods** per slot.
 - **Electives:** slots can use `ELECTIVE_5`, `ELECTIVE_6`, `OPEN_ELECTIVE`. Each person picks their option in onboarding or Settings, so friends with different electives can share one timetable.
-- **Share:** Timetable → *Export JSON*. Friends use *Import JSON* (or pick the file in onboarding). The S8 CS A timetable ships as [`seed/s8-csa.json`](seed/s8-csa.json) and can be loaded from onboarding or the Timetable tab.
+- **Share:** Timetable → *Export JSON*. Friends use *Import JSON* (or pick the file in onboarding). [`dev/sample-timetable.json`](dev/sample-timetable.json) is a sample file used only by the tests and the UI demo.
 
 ### Data model (Firestore)
 
@@ -144,7 +144,7 @@ src/lib/dates.ts          IST-safe date helpers (+ tests)
 src/lib/io.ts             JSON import/export validation (+ tests)
 src/data/                 Firebase init, auth, live store, write helpers
 src/screens/              Today/Day, Pending, Dashboard, Calendar, Timetable, Settings, Onboarding, Sign-in
-seed/s8-csa.json          S8 CS A timetable (subjects, electives, weekly slots)
+dev/sample-timetable.json sample timetable for tests and the dev UI demo (not shipped)
 firestore.rules           per-user security rules
 firebase.json             Hosting (SPA rewrite, cache headers) + Firestore config
 scripts/gen-icons.mjs     regenerates the PWA icons (npm run icons)

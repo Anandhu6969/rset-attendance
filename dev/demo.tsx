@@ -8,7 +8,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '../src/index.css';
-import seed from '../seed/s8-csa.json';
+import seed from './sample-timetable.json';
 import { parseTimetableBundle } from '../src/lib/io';
 import { defaultEntries, DEFAULT_SETTINGS, type AttendanceData, type DayRecord } from '../src/lib/attendance';
 import { addDays, eachDay, todayStr, weekday } from '../src/lib/dates';
@@ -39,7 +39,7 @@ const semester =
     : datesMode === 'start'
       ? { startDate: fullSemester.startDate, internal1Date: null, internal2StartDate: null, internal2Date: null, semEndDate: null }
       : fullSemester;
-const timetables = [{ id: 'v1', name: 'S8 CS A timetable', effectiveFrom: fullSemester.startDate, slots: bundle.timetables[0].slots }];
+const timetables = [{ id: 'v1', name: 'Timetable', effectiveFrom: fullSemester.startDate, slots: bundle.timetables[0].slots }];
 const days: DayRecord[] = [];
 let n = 0;
 for (const d of eachDay(fullSemester.startDate, addDays(today, -1))) {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import seed from '../../seed/s8-csa.json';
+import seed from '../../dev/sample-timetable.json';
 import { ImportError, makeTimetableBundle, parseBackup, parseOnboarded, parseSemester, parseTimetableBundle } from './io';
 import { electiveGroups, resolveRef, slotsFor } from './attendance';
 
-describe('seed timetable (S8 CS A)', () => {
+describe('sample timetable fixture', () => {
   const bundle = parseTimetableBundle(seed);
 
   it('parses and has the three elective groups', () => {

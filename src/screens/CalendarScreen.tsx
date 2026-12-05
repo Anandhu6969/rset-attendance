@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { dayState, type DayState } from '../lib/attendance';
+import { dayState, semesterStart, type DayState } from '../lib/attendance';
 import { addDays, formatDate, makeDate, monthOf, weekday, MONTH_LONG } from '../lib/dates';
 import { useData } from '../data/store';
 import { FrostChip, HeroBar, HeroTitle, IconButton, Screen, cx, plural } from '../components/ui';
@@ -52,6 +52,15 @@ export function CalendarScreen() {
   const pending = inMonth.filter((x) => x.s === 'pending').length;
   const holidays = inMonth.filter((x) => x.s === 'holiday').length;
 
+  // Only the semester's months and days can be opened (when its dates are set).
+  const start = semesterStart(data);
+  const end = data.semester.semEndDate;
+  const ym = (d: string) => d.slice(0, 7);
+  const cursorYm = `${cursor.year}-${mm}`;
+  const canPrev = !start || cursorYm > ym(start);
+  const canNext = !end || cursorYm < ym(end);
+  const openable = (d: string) => d === today || ((!start || d >= start) && (!end || d <= end));
+
   const shift = (n: number) => {
     const m = cursor.month - 1 + n;
     setDir(n);
@@ -67,8 +76,8 @@ export function CalendarScreen() {
             title={<span className="tnum">{cursor.year}</span>}
             actions={
               <>
-                <IconButton tone="frost" icon="arrowLeft" label="Previous month" onClick={() => shift(-1)} />
-                <IconButton tone="frost" icon="arrowRight" label="Next month" onClick={() => shift(1)} />
+                <IconButton tone="frost" icon="arrowLeft" label="Previous month" disabled={!canPrev} onClick={() => shift(-1)} />
+                <IconButton tone="frost" icon="arrowRight" label="Next month" disabled={!canNext} onClick={() => shift(1)} />
               </>
             }
           />
@@ -106,10 +115,11 @@ export function CalendarScreen() {
               <div key={d} className="flex justify-center">
                 <button
                   type="button"
+                  disabled={!openable(d)}
                   onClick={() => navigate(d === today ? '/' : `/day/${d}`)}
                   aria-label={`${formatDate(d, 'weekday')}: ${STATE_NAME[st]}${hasAbsence ? ', has an absence' : ''}${hasSwap ? ', has a swap' : ''}`}
                   className={cx(
-                    'press relative flex aspect-square w-full max-w-12 flex-col items-center justify-center rounded-full text-[15px] font-medium tnum hover:brightness-[1.04]',
+                    'press relative flex aspect-square disabled:pointer-events-none w-full max-w-12 flex-col items-center justify-center rounded-full text-[15px] font-medium tnum hover:brightness-[1.04]',
                     STATE_STYLE[st],
                     !inside && 'opacity-35',
                     d === today && 'ring-2 ring-ink ring-offset-2 ring-offset-surface',

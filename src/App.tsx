@@ -3,6 +3,7 @@ import { firebaseConfigured } from './data/firebase';
 import { AuthProvider, useAuth } from './data/auth';
 import { DataProvider, useStore } from './data/store';
 import { isDateStr } from './lib/dates';
+import { semesterStart } from './lib/attendance';
 import { BottomNav, SyncIndicator, Toasts } from './components/Chrome';
 import { SignInScreen } from './screens/SignInScreen';
 import { OnboardingScreen } from './screens/OnboardingScreen';
@@ -66,7 +67,13 @@ function Home() {
 
 function DayRoute() {
   const { date } = useParams();
+  const { data, today } = useStore();
   if (!isDateStr(date)) return <Navigate to="/" replace />;
+  // Days outside the semester can't be logged, so don't open them (except today, which is home).
+  const start = semesterStart(data);
+  const end = data.semester.semEndDate;
+  const clamped = start && date < start ? start : end && date > end ? end : date;
+  if (clamped !== date) return <Navigate to={clamped === today ? '/' : `/day/${clamped}`} replace />;
   return <DayScreen key={date} date={date} />;
 }
 

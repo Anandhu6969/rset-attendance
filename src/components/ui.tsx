@@ -434,23 +434,17 @@ export function SubjectDot({ color, className }: { color: string; className?: st
   return <span aria-hidden="true" className={cx('inline-block size-2.5 shrink-0 rounded-full', className)} style={{ background: color }} />;
 }
 
-/** A subject's mark: its short name's initials in a tinted disc (no invented logos). */
-export function SubjectBadge({ subject, size = 40 }: { subject: Subject | undefined; size?: number }) {
-  const label = (subject?.short || subject?.name || '?')
-    .split(/[\s-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('');
-  const color = subject?.color ?? 'var(--muted)';
+/**
+ * A subject's mark: a slim rule in its colour that runs the height of the row.
+ * Put it straight inside a flex row; it stretches to the row's height.
+ */
+export function SubjectBar({ subject, className }: { subject: Subject | undefined; className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-full text-[13px] font-semibold tracking-[-0.02em]"
-      style={{ width: size, height: size, background: `color-mix(in oklch, ${color} 18%, var(--surface))`, color: `color-mix(in oklch, ${color} 62%, var(--fg))` }}
-    >
-      {label}
-    </span>
+      className={cx('w-1 shrink-0 self-stretch rounded-full transition-opacity', className)}
+      style={{ background: subject?.color ?? 'var(--line)' }}
+    />
   );
 }
 

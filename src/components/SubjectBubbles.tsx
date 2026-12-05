@@ -7,6 +7,7 @@ const SIZE = 340;
 const PAD = 4;
 
 const RING: Record<Status, string> = { safe: 'var(--safe)', borderline: 'var(--warn)', short: 'var(--short)', nodata: 'var(--muted)' };
+const FILL: Record<Status, string> = { safe: 'var(--safe-soft)', borderline: 'var(--warn-soft)', short: 'var(--short-soft)', nodata: 'var(--raised)' };
 
 interface Leaf {
   report?: SubjectReport;
@@ -35,11 +36,13 @@ export function SubjectBubbles({
   }, []);
 
   const layout = useMemo(() => {
+    // Size follows periods held, but compressed (square root, plus a floor) so one heavy
+    // subject doesn't dwarf the rest and the cluster stays balanced.
     const maxHeld = Math.max(1, ...reports.map((r) => r.windows[win].held));
     const root = hierarchy<Leaf>({ children: reports.map((report) => ({ report })) })
-      .sum((d) => (d.report ? d.report.windows[win].held + maxHeld * 0.25 + 1 : 0))
+      .sum((d) => (d.report ? Math.sqrt(d.report.windows[win].held / maxHeld) + 0.9 : 0))
       .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-    const out = pack<Leaf>().size([SIZE, SIZE]).padding(6)(root).leaves();
+    const out = pack<Leaf>().size([SIZE, SIZE]).padding(12)(root).leaves();
     // Crop to the packed circles so they fill the card's width.
     const x0 = Math.min(...out.map((l) => l.x - l.r)) - PAD;
     const x1 = Math.max(...out.map((l) => l.x + l.r)) + PAD;
@@ -50,20 +53,23 @@ export function SubjectBubbles({
   const { leaves, box } = layout;
 
   return (
-    <svg viewBox={box} className="mx-auto block h-auto max-h-80 w-full" role="group" aria-label="Subjects, sized by periods held">
+    <svg viewBox={box} className="mx-auto block h-auto max-h-[22rem] w-full" role="group" aria-label="Subjects, sized by periods held">
       {leaves.map((leaf, k) => {
         const report = leaf.data.report!;
         const w = report.windows[win];
         const R = leaf.r;
-        const t = Math.max(4, R * 0.15);
+        const tone = RING[w.stats.status];
+        const t = Math.max(2.5, R * 0.055);
         const rr = R - t / 2;
         const C = 2 * Math.PI * rr;
         const f = w.stats.pct === null ? 0 : Math.min(1, w.stats.pct / 100);
         const name = report.subject.short || report.subject.name;
-        const big = R >= 26;
-        const nameSize = Math.min(15, Math.max(9, R * 0.3));
-        const pctSize = Math.min(13, Math.max(8.5, R * 0.24));
         const pctText = formatPct(w.stats.pct, rounding);
+        const m = /^(\d+)(\.\d+)?%$/.exec(pctText);
+        const big = R >= 30;
+        const pctSize = Math.min(26, Math.max(13, R * 0.36));
+        const nameSize = Math.min(13, Math.max(9.5, R * 0.19));
+        const maxChars = Math.max(5, Math.floor((R * 1.5) / (nameSize * 0.56)));
         return (
           <g
             key={report.subject.id}
@@ -78,15 +84,15 @@ export function SubjectBubbles({
                 onPick(report.subject.id);
               }
             }}
-            className="cursor-pointer outline-none [&:focus-visible>circle:first-child]:stroke-accent"
+            className="cursor-pointer outline-none [&:focus-visible_.disc]:stroke-fg"
           >
             <g className="grow" style={{ animationDelay: `${60 + k * 45}ms` }}>
-              <circle r={R} fill="var(--raised)" stroke="transparent" strokeWidth="2" />
-              <circle r={rr} fill="none" stroke="var(--line)" strokeWidth={t} />
+              <circle className="disc" r={R} fill={FILL[w.stats.status]} stroke="transparent" strokeWidth="1.5" />
+              <circle r={rr} fill="none" stroke={`color-mix(in oklch, ${tone} 22%, transparent)`} strokeWidth={t} />
               <circle
                 r={rr}
                 fill="none"
-                stroke={RING[w.stats.status]}
+                stroke={tone}
                 strokeWidth={t}
                 strokeLinecap={f > 0 && f < 1 ? 'round' : 'butt'}
                 transform="rotate(-90)"
@@ -95,17 +101,25 @@ export function SubjectBubbles({
               />
               <text
                 textAnchor="middle"
-                y={big ? -2 : nameSize * 0.35}
-                fontSize={nameSize}
-                fontWeight={600}
-                letterSpacing="-0.02em"
+                y={big ? pctSize * 0.12 : pctSize * 0.35}
+                fontSize={pctSize}
+                fontWeight={300}
+                letterSpacing="-0.04em"
                 fill="var(--fg)"
+                className="tnum"
               >
-                {name.length > 9 && R < 40 ? name.slice(0, 8) + '…' : name}
+                {m ? (
+                  <>
+                    {m[1]}
+                    <tspan fillOpacity={0.5}>{m[2] ?? ''}%</tspan>
+                  </>
+                ) : (
+                  pctText
+                )}
               </text>
               {big && (
-                <text textAnchor="middle" y={pctSize + 3} fontSize={pctSize} fontWeight={500} fill="var(--muted)" className="tnum">
-                  {pctText}
+                <text textAnchor="middle" y={pctSize * 0.12 + nameSize + 6} fontSize={nameSize} fontWeight={550} letterSpacing="-0.01em" fill="var(--fg)" fillOpacity={0.72}>
+                  {name.length > maxChars ? name.slice(0, maxChars - 1) + '…' : name}
                 </text>
               )}
             </g>

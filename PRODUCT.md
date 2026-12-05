@@ -12,7 +12,7 @@ React + Vite + TypeScript, Tailwind CSS v4, vite-plugin-pwa, Firebase Auth (Goog
 
 ## Users
 
-An S8 CS A student at Rajagiri School of Engineering and Technology and their classmates. Each uses the app on their own phone, with their own Google account, usually in a few seconds between or after classes.
+Any student at Rajagiri School of Engineering and Technology, in any branch or semester; one student in a class sets up the timetable and shares it with classmates. Each uses the app on their own phone, with their own Google account, usually in a few seconds between or after classes.
 
 ## Product Purpose
 
@@ -32,7 +32,7 @@ The timetable is only a default. The app logs reality — cancellations, holiday
 ## Capabilities and Constraints
 
 - Windows: Internal 1 (semester start → Int1 date, ≥80%), Internal 2 (day after Int1 → Int2 date, ≥80%), Semester (whole semester, ≥75%). Cutoffs are editable.
-- Semester dates are often unknown: all four are optional and editable any time; windows are derived from day logs at read time (confirmed by owner). Default start for S8 CS A is 2026-11-30.
+- Semester dates are often unknown: all four are optional and editable any time; windows are derived from day logs at read time (confirmed by owner).
 - Pending (unconfirmed) past days never count.
 - Dates are local `YYYY-MM-DD` strings in Asia/Kolkata.
 - Theme follows the phone's light/dark setting, with a manual override (confirmed by owner).

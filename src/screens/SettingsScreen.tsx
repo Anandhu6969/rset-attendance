@@ -31,7 +31,7 @@ import { notify } from '../data/notify';
 import { downloadJson, pickJsonFile } from '../data/files';
 import { getThemePref, setThemePref, type ThemePref } from '../data/theme';
 import { Icon } from '../components/icons';
-import { Button, CtaButton, DateField, Empty, Field, FrostChip, HeroBar, HeroTitle, IconButton, Screen, Section, Segmented, Sheet, SubjectBadge, Toggle, cx, inputClass } from '../components/ui';
+import { Button, CtaButton, DateField, Empty, Field, FrostChip, HeroBar, HeroTitle, IconButton, Screen, Section, Segmented, Sheet, SubjectBar, Toggle, cx, inputClass } from '../components/ui';
 import { groupLabel } from './labels';
 
 export function SettingsScreen() {
@@ -315,16 +315,14 @@ function SubjectsSection() {
           {data.subjects.map((s) => (
             <li key={s.id}>
               <button type="button" onClick={() => setEditing(s)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-raised/60">
-                <span className={cx(!s.tracked && 'opacity-50')}>
-                  <SubjectBadge subject={s} size={38} />
-                </span>
+                <SubjectBar subject={s} className={cx('my-1', !s.tracked && 'opacity-40')} />
                 <span className="min-w-0 flex-1">
                   <span className={cx('block truncate text-[15px] font-semibold tracking-[-0.015em]', !s.tracked && 'text-muted')}>{s.name}</span>
-                  <span className="block truncate text-[13px] text-muted">
-                    {s.code || 'No code'}
-                    {s.group && ` · ${groupLabel(s.group)} option`}
-                    {!s.tracked && ' · not tracked'}
-                  </span>
+                  {(s.code || s.group || !s.tracked) && (
+                    <span className="block truncate text-[13px] text-muted">
+                      {[s.code, s.group && `${groupLabel(s.group)} option`, !s.tracked && 'not tracked'].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                 </span>
                 <Icon name="pencil" size={16} className="text-muted" />
               </button>
@@ -373,25 +371,23 @@ function SubjectSheet({ initial, isNew, groups, onClose, onSave, onDelete }: { i
             icon="check"
             tone={s.name.trim() ? 'ink' : 'quiet'}
             disabled={!s.name.trim()}
-            onClick={() => onSave({ ...s, name: s.name.trim(), short: s.short.trim() || s.name.trim(), group: s.group?.trim() || null })}
+            onClick={() => onSave({ ...s, name: s.name.trim(), code: s.code.trim(), short: s.short.trim() || s.name.trim(), group: s.group?.trim() || null })}
           />
         </div>
       }
     >
       <div className="space-y-4">
         <Field label="Name">
-          <input className={inputClass} value={s.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Cloud and IoT Security" />
+          <input className={inputClass} value={s.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Data Structures" />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Code">
-            <input className={inputClass} value={s.code} onChange={(e) => set({ code: e.target.value })} placeholder="102003/CS803A" />
-          </Field>
-          <Field label="Short name">
-            <input className={inputClass} value={s.short} onChange={(e) => set({ short: e.target.value })} placeholder="Cloud IoT" />
-          </Field>
-        </div>
+        <Field label="Subject code" hint="Optional. Shown with the subject when filled in.">
+          <input className={inputClass} value={s.code} onChange={(e) => set({ code: e.target.value })} placeholder="e.g. CS201" autoCapitalize="characters" />
+        </Field>
+        <Field label="Short name" hint="Used where space is tight. Defaults to the name.">
+          <input className={inputClass} value={s.short} onChange={(e) => set({ short: e.target.value })} placeholder="e.g. DS" />
+        </Field>
         <Field label="Elective group" hint="Leave empty for a core subject. Options of the same group share a timetable placeholder.">
-          <input className={inputClass} list="groups" value={s.group ?? ''} onChange={(e) => set({ group: e.target.value.toUpperCase().replace(/\s+/g, '_') || null })} placeholder="e.g. ELECTIVE_5" />
+          <input className={inputClass} list="groups" value={s.group ?? ''} onChange={(e) => set({ group: e.target.value.toUpperCase().replace(/\s+/g, '_') || null })} placeholder="e.g. ELECTIVE_1" />
           <datalist id="groups">
             {groups.map((g) => <option key={g} value={g} />)}
           </datalist>
@@ -503,7 +499,7 @@ function BaselinesSection() {
             const s = byId.get(x.subjectId);
             return (
               <li key={x.id} className="flex min-h-16 items-center gap-3 pr-2 pl-4">
-                <SubjectBadge subject={s} size={38} />
+                <SubjectBar subject={s} className="my-3.5" />
                 <button type="button" className="min-w-0 flex-1 py-2 text-left" onClick={() => setB(x)}>
                   <span className="block truncate text-[15px] font-semibold tracking-[-0.015em]">{s?.name ?? 'Unknown subject'}</span>
                   <span className="block text-[13px] text-muted tnum">

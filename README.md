@@ -2,7 +2,7 @@
 
 Track your attendance for every subject and know at a glance whether you're safe for **Internal 1**, **Internal 2** and the **semester exam**, and how many more periods you can miss.
 
-Made for S8 CS A at Rajagiri School of Engineering and Technology. Any class can use it with their own timetable.
+For every student at Rajagiri School of Engineering and Technology: each class sets up its own timetable once and shares it.
 
 **Open the app: <https://rset-attendance.web.app>**
 
@@ -39,8 +39,8 @@ The days between Internal 1's last counted day and Internal 2's first counted da
 
 ### 2. Timetable
 
-- **S8 CS A:** tap **Use S8 CS A timetable**.
-- **Another class:** import a timetable file a classmate shared with you (see [Sharing a timetable](#sharing-a-timetable)), or tap **Start empty** and build your own.
+- **A classmate already set it up:** tap **Import a JSON file** and pick the timetable file they shared with you (see [Sharing a timetable](#sharing-a-timetable)).
+- **First in your class:** tap **Build my own**. The app takes you to Settings to add your subjects; then fill in the weekly grid on the Timetable tab and export it for your classmates.
 
 ### 3. Electives
 

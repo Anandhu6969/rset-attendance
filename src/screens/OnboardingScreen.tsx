@@ -15,7 +15,6 @@ import { useStore } from '../data/store';
 import { completeOnboarding, newId, restoreBackup } from '../data/repo';
 import { notify } from '../data/notify';
 import { pickJsonFile } from '../data/files';
-import seed from '../../seed/s8-csa.json';
 import { Icon } from '../components/icons';
 import { Button, CtaButton, HeroTitle, IconButton, cx, plural } from '../components/ui';
 import { SemesterFields, semesterError } from './SettingsScreen';
@@ -23,26 +22,25 @@ import { groupLabel } from './labels';
 
 type Step = 'dates' | 'timetable' | 'electives';
 
-const SEED = parseTimetableBundle(seed);
-/** The S8 CS A semester started on Monday 30 Nov 2026. */
-const DEFAULT_SEMESTER: Semester = { ...EMPTY_SEMESTER, ...SEED.suggestedSemester };
 
 export function OnboardingScreen() {
   const store = useStore();
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>('dates');
-  const [semester, setSemester] = useState<Semester>(DEFAULT_SEMESTER);
+  const [semester, setSemester] = useState<Semester>(EMPTY_SEMESTER);
   const [bundle, setBundle] = useState<TimetableBundle | null>(null);
-  const [source, setSource] = useState<'seed' | 'file' | 'empty' | null>(null);
+  const [source, setSource] = useState<'file' | 'empty' | null>(null);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const err = semesterError(semester);
   const groups = bundle ? electiveGroups(bundle.subjects) : [];
   const noExamDates = !semester.internal1Date && !semester.internal2Date && !semester.semEndDate;
 
-  const choose = (b: TimetableBundle | null, src: 'seed' | 'file' | 'empty') => {
+  const choose = (b: TimetableBundle | null, src: 'file' | 'empty') => {
     setBundle(b);
     setSource(src);
     setChoices(b?.suggestedChoices ?? {});
+    // A shared file may suggest a start date; keep the one already typed in.
+    if (b?.suggestedSemester?.startDate && !semester.startDate) setSemester({ ...semester, ...b.suggestedSemester });
   };
 
   const finish = () => {
@@ -73,8 +71,12 @@ export function OnboardingScreen() {
       subjects,
       versions,
       pending,
+      store,
     );
-    if (pending.length > 0) {
+    if (subjects.length === 0) {
+      notify('Start by adding your subjects', 'info');
+      navigate('/settings#subjects', { replace: true });
+    } else if (pending.length > 0) {
       notify(`${plural(pending.length, 'day')} since ${formatDate(semester.startDate!)} to review`, 'info');
       navigate('/pending', { replace: true });
     } else {
@@ -101,7 +103,7 @@ export function OnboardingScreen() {
       title: 'Your semester',
       sub: 'Fill in what you know and leave the rest empty. Exam dates can be added in Settings any time; everything is recalculated from your logged days.',
     },
-    timetable: { title: 'Timetable', sub: 'It pre-fills each day. You’ll only change what actually happened.' },
+    timetable: { title: 'Timetable', sub: 'It pre-fills each day, so you only change what actually happened. If a classmate has already set it up, ask them to export it and import the file here.' },
     electives: { title: 'Your electives', sub: 'Elective slots in the timetable count for the option you pick.' },
   };
 
@@ -145,12 +147,6 @@ export function OnboardingScreen() {
           <>
             <div className="space-y-2.5">
               <Choice
-                selected={source === 'seed'}
-                title="Use S8 CS A timetable"
-                detail="Rajagiri School of Engineering and Technology · 9 subjects, 3 elective groups"
-                onClick={() => choose(SEED, 'seed')}
-              />
-              <Choice
                 selected={source === 'file'}
                 title={source === 'file' && bundle ? `Imported: ${bundle.name ?? 'timetable.json'}` : 'Import a JSON file'}
                 detail={source === 'file' && bundle ? `${plural(bundle.subjects.length, 'subject')}, ${plural(bundle.timetables.length, 'version')}` : 'A timetable a classmate exported for you'}
@@ -164,7 +160,7 @@ export function OnboardingScreen() {
                   }
                 }}
               />
-              <Choice selected={source === 'empty'} title="Start empty" detail="Add subjects and build the timetable yourself" onClick={() => choose(null, 'empty')} />
+              <Choice selected={source === 'empty'} title="Build my own" detail="Add your subjects, then fill in the weekly timetable" onClick={() => choose(null, 'empty')} />
             </div>
             {semester.startDate && semester.startDate < store.today && source !== null && source !== 'empty' && (
               <p className="mt-4 px-1 text-sm text-muted tnum">Days since {formatDate(semester.startDate)} will be added as unconfirmed, ready for you to review.</p>
@@ -202,7 +198,7 @@ export function OnboardingScreen() {
                             <input type="radio" name={g} className="sr-only" checked={on} onChange={() => setChoices({ ...choices, [g]: s.id })} />
                             <span className="flex-1">
                               <span className="block text-[15px] font-semibold tracking-[-0.015em]">{s.name}</span>
-                              <span className="block text-[13px] text-muted">{s.code}</span>
+                              {s.code && <span className="block text-[13px] text-muted">{s.code}</span>}
                             </span>
                             <span className={cx('flex size-7 items-center justify-center rounded-full transition-colors', on ? 'bg-ink text-on-ink' : 'bg-raised text-transparent')}>
                               <Icon name="check" size={16} strokeWidth={2} />

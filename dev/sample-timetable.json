@@ -1,7 +1,7 @@
 {
   "format": "rset-timetable",
   "version": 1,
-  "name": "S8 CS A — Rajagiri School of Engineering and Technology",
+  "name": "Sample timetable",
   "subjects": [
     {
       "id": "edge-computing",
@@ -68,7 +68,7 @@
     },
     {
       "id": "project",
-      "code": "PROJECT",
+      "code": "",
       "name": "Project / Honours Mini Project",
       "short": "Project",
       "color": "#c084fc",
@@ -77,7 +77,7 @@
     },
     {
       "id": "activity",
-      "code": "ACTIVITY",
+      "code": "",
       "name": "Activity",
       "short": "Activity",
       "color": "#94a3b8",
@@ -95,7 +95,7 @@
   },
   "timetables": [
     {
-      "name": "S8 CS A timetable",
+      "name": "Sample timetable",
       "effectiveFrom": null,
       "slots": [
         {

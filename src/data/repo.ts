@@ -160,7 +160,9 @@ export function restoreBackup(uid: string, backup: Backup, current: UserSnapshot
 
 /**
  * Onboarding: write profile, subjects, the first timetable and the unconfirmed
- * placeholder days in one go.
+ * placeholder days in one go. Setup is a fresh start, so anything left over in the
+ * account from an earlier attempt (old day logs, pauses, baselines…) is removed;
+ * otherwise a stale log could show up as already counted, e.g. for today.
  */
 export function completeOnboarding(
   uid: string,
@@ -168,8 +170,15 @@ export function completeOnboarding(
   subjects: Subject[],
   timetables: TimetableVersion[],
   pendingDays: DayRecord[],
+  leftovers: UserSnapshot,
 ) {
   const ops: Op[] = [];
+  const drop = (name: CollectionName, ids: string[]) => ids.forEach((id) => ops.push({ kind: 'delete', ref: docRef(uid, name, id) }));
+  drop('subjects', leftovers.subjects.map((x) => x.id).filter((id) => !subjects.some((s) => s.id === id)));
+  drop('timetables', leftovers.timetables.map((x) => x.id));
+  drop('days', leftovers.days.map((x) => x.date).filter((d) => !pendingDays.some((p) => p.date === d)));
+  drop('pauses', leftovers.pauses.map((x) => x.id));
+  drop('baselines', leftovers.baselines.map((x) => x.id));
   subjects.forEach((s) => ops.push({ kind: 'set', ref: docRef(uid, 'subjects', s.id), data: s }));
   timetables.forEach((t) => ops.push({ kind: 'set', ref: docRef(uid, 'timetables', t.id), data: t }));
   pendingDays.forEach((d) => ops.push({ kind: 'set', ref: docRef(uid, 'days', d.date), data: d }));

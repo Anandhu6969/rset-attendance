@@ -7,7 +7,6 @@ import { useData } from '../data/store';
 import { deleteTimetable, importTimetableBundle, newId, saveProfile, saveTimetable } from '../data/repo';
 import { notify } from '../data/notify';
 import { downloadJson, pickJsonFile } from '../data/files';
-import seed from '../../seed/s8-csa.json';
 import { Icon } from '../components/icons';
 import { Button, CtaButton, DateField, Empty, Field, FrostChip, HeroBar, HeroTitle, IconButton, Pill, Screen, Sheet, Stepper, SubjectDot, inputClass, plural } from '../components/ui';
 import { groupLabel } from './labels';
@@ -54,7 +53,7 @@ export function TimetableListScreen() {
       }
     >
       <div className="space-y-2.5">
-        {versions.length === 0 && <Empty title="No timetable yet">Create one, load the S8 CS A timetable, or import a friend’s file.</Empty>}
+        {versions.length === 0 && <Empty title="No timetable yet">Create one, or import a file a classmate exported.</Empty>}
         {versions.map((v) => (
           <Link
             key={v.id}
@@ -98,9 +97,6 @@ export function TimetableListScreen() {
           Export JSON
         </Button>
       </div>
-      <Button variant="ghost" className="mt-2 w-full" onClick={() => runImport(seed)}>
-        Load S8 CS A timetable
-      </Button>
 
       <p className="mt-6 px-1 text-sm text-muted">
         Subjects and electives are managed in{' '}
